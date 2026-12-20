@@ -1,29 +1,23 @@
-# hks-shell
+# macos-shell
 
-A native, GPU-rendered Spotlight-style launcher for Linux and Wayland, written in Rust.
-Designed around [Niri](https://github.com/YaLTeR/niri), with a translucent glass
-interface, continuous-corner geometry, and a resident daemon for quick access.
+A native, GPU-rendered launcher and desktop companion for Wayland on Linux, written in Rust. Inspired by macOS Spotlight and designed around [Niri](https://github.com/YaLTeR/niri), it brings application search, local file search, clipboard history and an inline calculator into a single translucent interface.
+
+The full edition also includes native settings, audio and notifications. It runs alongside your existing compositor; it does not replace it or require macOS.
 
 <p align="center">
-  <img src="docs/launcher-idle.webp" width="760" alt="hks-shell launcher over a Wayland desktop">
+  <img src="docs/launcher-idle.webp" width="760" alt="macos-shell launcher over a Wayland desktop">
 </p>
 
 ## Features
 
-- Fuzzy application search over freedesktop desktop entries.
-- Local file-name search with directory and extension filters; background index
-  capped at 100,000 files.
-- Unified search across apps, files and clipboard history, with local personal
-  ranking and recent items.
-- Clipboard history and an inline calculator; copy a result with Enter.
-- Four searchable scopes: All, Apps, Files and Clipboard, with an animated
-  mode selector accessible from the search bar.
-- GPU-rendered glass, contour-matched blur on compatible Niri, continuous
-  corners, independent outline and shadow, animated mode-to-list transitions
-  and fading/blurred result reveals.
-- Native Wayland fractional-scale support, retained glyph preparation, bounded
-  icon bitmap caches and optional persistent GPU resources.
-- Light and dark glass themes with TOML configuration.
+- **Unified search:** fuzzy application matching, local files, clipboard history and recent items with local ranking.
+- **File discovery:** directory and extension filters with a background index capped at 100,000 files.
+- **Quick actions:** inline calculations, application launches and clipboard copies directly from the search bar.
+- **Four search modes:** All, Apps, Files and Clipboard, with an animated keyboard-accessible selector.
+- **GPU-rendered glass:** translucent materials, contour-matched blur on compatible Niri, continuous corners, independent outlines and shadows.
+- **Native Wayland rendering:** fractional scaling, retained glyph preparation, bounded icon caches and reusable GPU resources.
+- **Two editions:** a compact launcher or a full shell with settings, audio and notifications.
+- **Customization:** light and dark themes with TOML configuration.
 
 ## Screenshots
 
@@ -63,19 +57,21 @@ Install the [platform prerequisites](INSTALL.md#requirements), then clone
 the v0.1.0 release tag with Git and choose one edition.
 
 ```bash
-git clone --branch v0.1.0 https://github.com/nyrx01/hks-shell.git
-cd hks-shell
-bash install.sh --launcher
-# Or install the complete shell
+git clone --branch v0.1.0 https://github.com/nyrx01/macos-shell.git
+cd macos-shell
 bash install.sh --full
 ```
 
-**Launcher** compiles search, calculator, clipboard and launcher appearance
-via TOML. **Full Shell** also compiles native settings, audio, notifications
-and their system integrations. Both production builds exclude the lab windows.
-Both use the same source and executable name. Reinstall with the other flag
-to switch. Updates without a flag keep the selected edition. A fresh install
-defaults to Full. The compositor stays in place.
+To install only the launcher instead, run `bash install.sh --launcher`.
+
+| Edition | Included functionality |
+| --- | --- |
+| Launcher | Search, calculator, clipboard history and launcher appearance via TOML |
+| Full Shell | All launcher features, native settings, audio, notifications and system integration |
+
+Both production editions exclude experimental lab windows. Reinstall with the other flag to switch editions; updates without a flag preserve the selected edition. A fresh install defaults to Full Shell.
+
+> The repository is named `macos-shell`; current builds still use their existing executable, configuration and state paths. The commands below reflect those actual paths.
 
 The installer builds from the checked-in Cargo lockfile, installs into
 `~/.local/bin`, preserves existing configuration and never edits compositor
@@ -140,8 +136,7 @@ reads the current clipboard into the search field, including marked text,
 up to 16 KiB. Pasting alone adds nothing to clipboard history. Typed clipboard
 searches run on a separate latest-only worker; large Unicode entries use a
 compact search index, and candidate matches are verified against the text.
-Launching
-an app or opening a file can save the search term for ranking.
+Launching an app or opening a file can save the search term for ranking.
 
 ### Application launching
 
@@ -336,13 +331,13 @@ See [Glass Lab](APPEARANCE.md#standalone-glass-lab) for the other modes.
 
 The [v0.1.0 release checklist](docs/release-0.1.0.md) records validation,
 repeatable measurements and remaining limitations. Published versions are
-listed on the [GitHub Releases page](https://github.com/nyrx01/hks-shell/releases).
+listed on the [GitHub Releases page](https://github.com/nyrx01/macos-shell/releases).
 See the [independent review follow-up](docs/review-2026-12-16.md) for recent
 fixes, measured performance and known limitations.
 
 ## License
 
-hks-shell is available under the [MIT License](LICENSE).
+macos-shell is available under the [MIT License](LICENSE).
 The embedded [Inter Bold](https://github.com/rsms/inter) font is distributed
 under the [SIL Open Font License 1.1](assets/fonts/OFL.txt).
 
