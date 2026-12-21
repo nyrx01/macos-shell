@@ -1,6 +1,8 @@
 //! Configuration links, language, accessibility and system information.
 
-use super::controls::{add_group, add_toggle_progress, group_row, label, toggle_rect};
+use super::controls::{
+    add_group, add_group_rows, add_toggle_progress, group_row, label, toggle_rect,
+};
 use super::{Hit, Page, SECONDARY, Settings, group_rect};
 use crate::renderer::hierarchy::{LayerNode, Rect};
 
@@ -66,14 +68,16 @@ impl Settings {
             true,
             self.hover == Some(Hit::OpenConfig),
         );
-        add_group(
+        add_group_rows(
             content,
             area,
             131.0,
             "System information",
-            &[("About", "›"), ("Language", "›"), ("Accessibility", "›")],
+            &GENERAL_LINKS.map(|page| (page.title(), "›")),
             false,
-            false,
+            GENERAL_LINKS
+                .iter()
+                .position(|&page| self.hover == Some(Hit::PageLink(page))),
         );
         if let Some(status) = &self.status {
             content.children.push(label(

@@ -221,7 +221,7 @@ impl Devices {
                 }
                 if s.name == "Wi-Fi" {
                     let mut row = Row::new("Wi-Fi Networks", "");
-                    row.controls.push(("Wi-Fi", Hit::Category(Page::Wifi)));
+                    row.controls.push(("Wi-Fi", Hit::PageLink(Page::Wifi)));
                     card.rows.push(row);
                 }
                 if s.can_disconnect {

@@ -145,7 +145,9 @@ impl Page {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Hit {
+    // Navigation shares a destination, but hover belongs to the source control.
     Category(Page),
+    PageLink(Page),
     Search,
     ClearSearch,
     SidebarScrollbar,

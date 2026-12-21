@@ -43,6 +43,18 @@ pub(super) fn add_group(
     action: bool,
     hover: bool,
 ) {
+    add_group_rows(root, content, top, title, rows, action, hover.then_some(0));
+}
+
+pub(super) fn add_group_rows(
+    root: &mut LayerNode,
+    content: Rect,
+    top: f32,
+    title: &str,
+    rows: &[(&str, &str)],
+    action: bool,
+    hovered_row: Option<usize>,
+) {
     let [_, y, _, _] = content.0;
     let rect = group_rect(content, top, rows.len());
     let [gx, gy, gw, gh] = rect.0;
@@ -51,7 +63,7 @@ pub(super) fn add_group(
     let mut surface = plate(
         rect,
         9.0,
-        if hover {
+        if rows.len() == 1 && hovered_row == Some(0) {
             [0.93, 0.93, 0.94, 1.0]
         } else {
             GROUP_FILL
@@ -65,6 +77,16 @@ pub(super) fn add_group(
     let value_x = gx + gw * 0.52;
     for (i, (name, value)) in rows.iter().enumerate() {
         let yy = gy + i as f32 * ROW_H;
+        if rows.len() > 1 && hovered_row == Some(i) {
+            group.children.push(LayerNode {
+                panel: Some(plate(
+                    Rect([gx + 3.0, yy + 2.0, gw - 6.0, ROW_H - 4.0]),
+                    7.0,
+                    [0.28, 0.34, 0.39, 0.075],
+                )),
+                ..Default::default()
+            });
+        }
         if i > 0 {
             group.children.push(LayerNode {
                 panel: Some(plate(

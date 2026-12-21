@@ -167,14 +167,16 @@ fn navigation_releases_the_helper_and_does_not_apply_late_replies() {
     s.devices.activate(Page::Network, D::Details(1));
     let p = button(&s, INITIAL, "Wi-Fi");
     // Use the centered service button, distinct from the service name and sidebar.
-    assert_eq!(s.active_hit(INITIAL, p), Some(Hit::Category(Page::Wifi)));
+    assert!(s.pointer(INITIAL, Some(p)));
+    assert_eq!(s.hover, Some(Hit::PageLink(Page::Wifi)));
     let (tx, rx) = std::sync::mpsc::channel();
     s.devices.job = Some(Job {
         reply: rx,
         ready: None,
     });
     assert!(s.bridge_needs_fallback_poll());
-    s.select(Page::Battery);
+    s.activate(INITIAL, p);
+    assert_eq!(s.page, Page::Wifi);
     assert!(
         tx.send(Reply {
             snapshot: None,

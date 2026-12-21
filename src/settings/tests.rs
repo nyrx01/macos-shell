@@ -454,6 +454,52 @@ mod settings_structure_tests {
         }
     }
     #[test]
+    fn general_links_only_highlight_the_row_under_the_pointer() {
+        use crate::renderer::theme::Theme;
+
+        fn center(Rect([x, y, w, h]): Rect) -> [f64; 2] {
+            [(x + w * 0.5) * UI_SCALE, (y + h * 0.5) * UI_SCALE].map(f64::from)
+        }
+
+        fn highlighted(node: &LayerNode, row: Rect) -> bool {
+            let [x, y, w, h] = row.0;
+            let point = [x + w * 0.5, y + h * 0.5].map(f64::from);
+            node.panel
+                .is_some_and(|p| p.rect[3] <= h && crate::settings::contains(Rect(p.rect), point))
+                || node.children.iter().any(|child| highlighted(child, row))
+        }
+
+        for (size, theme) in [(MINIMUM, Theme::Light), ([1536, 1040], Theme::Dark)] {
+            let l = layout(size).unwrap();
+            for (i, page) in GENERAL_LINKS.into_iter().enumerate() {
+                let mut s = fixture();
+                s.config.theme = theme;
+                s.sidebar_scroll = scroll_limit(l.sidebar, "");
+                let sidebar = category_rows(l.sidebar, s.sidebar_scroll, "");
+                let row = |target| sidebar.iter().find(|(_, p)| *p == target).unwrap().0;
+                let link = general_link(l.content, i);
+                assert!(s.pointer(size, Some(center(row(page)))));
+                let left = s.scene(size);
+                assert!(highlighted(&left.children[2], row(page)));
+                assert!(!highlighted(&left.children[1], link));
+
+                // Moving straight across to the same destination must repaint both panes.
+                assert!(s.pointer(size, Some(center(link))));
+                let right = s.scene(size);
+                assert!(!highlighted(&right.children[2], row(page)));
+                assert!(highlighted(&right.children[2], row(Page::General)));
+                assert!(highlighted(&right.children[1], link));
+                assert!(s.clickable());
+                s.activate(size, center(link));
+                assert_eq!(s.page, page);
+                assert_eq!(s.hover, None);
+                assert!(s.history_navigation(false, size));
+                assert_eq!(s.page, Page::General);
+            }
+        }
+    }
+
+    #[test]
     fn theme_previews_and_general_links_are_clickable() {
         let l = layout(INITIAL).unwrap();
         for dark in [false, true] {
@@ -479,7 +525,7 @@ mod settings_structure_tests {
                     0.0,
                     ""
                 ),
-                Some(Hit::Category(page))
+                Some(Hit::PageLink(page))
             );
         }
     }

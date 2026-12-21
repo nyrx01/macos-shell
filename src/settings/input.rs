@@ -46,7 +46,7 @@ pub(super) fn hit(
         }
         for (i, page) in GENERAL_LINKS.into_iter().enumerate() {
             if contains(general_link(l.content, i), p) {
-                return Some(Hit::Category(page));
+                return Some(Hit::PageLink(page));
             }
         }
     }
@@ -336,7 +336,7 @@ impl Settings {
         }
         if matches!(
             target,
-            Some(Hit::Search | Hit::ClearSearch | Hit::Category(_))
+            Some(Hit::Search | Hit::ClearSearch | Hit::Category(_) | Hit::PageLink(_))
         ) {
             self.wifi.cancel();
         }
@@ -365,7 +365,7 @@ impl Settings {
                 }
             }
             Some(Hit::ClearSearch) => self.edit_search("", false, true),
-            Some(Hit::Category(page)) => self.select(page),
+            Some(Hit::Category(page) | Hit::PageLink(page)) => self.select(page),
             Some(Hit::Back) => {
                 self.history_navigation(false, size);
             }
