@@ -140,7 +140,11 @@ fn scroll_is_clipped_and_radio_off_has_no_invisible_actions() {
 fn worker_failure_releases_busy_state_and_supports_retry() {
     let mut s = fixture();
     let (sender, receiver) = std::sync::mpsc::channel();
-    s.wifi.job = Some(receiver);
+    s.wifi.job = Some(Job {
+        reply: receiver,
+        ready: None,
+    });
+    s.wifi.progress = Some("Connecting…");
     s.wifi.activate(WifiHit::Connect(2));
     assert!(!s.wifi.is_modal());
     drop(sender);
@@ -148,4 +152,95 @@ fn worker_failure_releases_busy_state_and_supports_retry() {
     assert!(s.wifi.job.is_none());
     assert!(has_text(&s.scene(MINIMUM), "timed out"));
     assert!(has_text(&s.scene(MINIMUM), "Retry"));
+}
+
+fn wait_for_reply(s: &Settings) {
+    use rustix::event::{PollFd, PollFlags, Timespec, poll};
+    let mut fds = [PollFd::new(s.wifi_ready().unwrap(), PollFlags::IN)];
+    let timeout = Timespec {
+        tv_sec: 5,
+        tv_nsec: 0,
+    };
+    assert_eq!(poll(&mut fds, Some(&timeout)).unwrap(), 1);
+    assert!(fds[0].revents().contains(PollFlags::HUP));
+}
+
+#[test]
+fn one_helper_for_repeated_power_clicks_without_reloading_the_page() {
+    // The second command will fail if the helper restarts or receives a scan.
+    let mut s = fixture();
+    s.wifi.worker = Some(Worker::with_helper(
+        r#"
+import json, sys
+for expected, line in zip([False, True, False, True], sys.stdin):
+    assert json.loads(line) == {"action":"power", "enabled":expected, "device":"/wifi0"}
+    print(json.dumps({"enabled": expected}), flush=True)
+"#,
+    ));
+    for enabled in [false, true, false, true] {
+        s.wifi.activate(WifiHit::Power);
+        assert!(s.wifi_animating());
+        assert_eq!(s.wifi.requested_power, Some(enabled));
+        assert!(s.wifi.progress.is_none());
+        assert!(!has_text(&s.scene(INITIAL), "Checking Wi-Fi"));
+        wait_for_reply(&s);
+        assert!(s.poll_wifi());
+        let state = s.wifi.state.as_ref().unwrap();
+        assert_eq!(state.enabled, enabled);
+        assert!(state.ip.is_none());
+        assert_eq!(state.networks.len(), 2);
+        assert!(
+            state
+                .networks
+                .iter()
+                .all(|n| n.known() && !n.connected && !n.can_join())
+        );
+        assert!(s.wifi.error.is_none());
+        assert!(s.wifi_ready().is_none());
+    }
+    s.select(Page::General);
+    assert!(s.wifi.worker.is_none());
+}
+
+#[test]
+fn power_supersedes_a_snapshot_and_reverses_on_denial() {
+    let mut s = fixture();
+    s.wifi.worker = Some(Worker::with_helper(
+        r#"
+import json, sys
+assert json.loads(sys.stdin.readline())["action"] == "read"
+print('{"error":"stale snapshot"}', flush=True)
+assert json.loads(sys.stdin.readline())["action"] == "power"
+print('{"enabled":true,"error":"denied"}', flush=True)
+"#,
+    ));
+    s.wifi.start(Action::Read);
+    assert!(!s.wifi.busy());
+    s.wifi.activate(WifiHit::Power);
+    let at = Instant::now() + Duration::from_secs(1);
+    s.wifi.power.as_mut().unwrap().update(false, at);
+    assert_eq!(s.wifi.power.as_ref().unwrap().value, 0.);
+    wait_for_reply(&s);
+    assert!(s.poll_wifi());
+    assert_eq!(s.wifi.error.as_deref(), Some("denied"));
+    assert!(s.wifi.state.as_ref().unwrap().enabled);
+    assert!(s.wifi.state.as_ref().unwrap().networks[0].connected);
+    assert!(s.wifi_animating());
+    assert!(!s.wifi.busy());
+}
+
+#[test]
+fn identical_background_snapshot_does_not_invalidate_the_page() {
+    let mut s = fixture();
+    let (sender, reply) = std::sync::mpsc::channel();
+    s.wifi.job = Some(Job { reply, ready: None });
+    sender
+        .send(Reply {
+            enabled: None,
+            state: fixture().wifi.state,
+            error: None,
+        })
+        .unwrap();
+    assert!(!s.poll_wifi());
+    assert!(!s.wifi.busy());
 }

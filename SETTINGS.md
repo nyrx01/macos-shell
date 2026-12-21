@@ -49,8 +49,11 @@ as a reference for the current network, Known Networks, Other Networks,
 hover actions and network details. Linux network management stays with NetworkManager.
 
 - Turn Wi-Fi on or off with the switch. **Scan Again** requests a new scan.
-  Automatic refresh reads the existing list every 15 seconds while this page
-  is visible. Opening a dialog pauses refresh.
+  The switch moves immediately and returns to the confirmed state if a
+  change fails. Toggling the radio does not request a scan. After enabling
+  Wi-Fi, the page reads NetworkManager's cache after one second and once
+  more three seconds later if no access points have appeared. The ordinary
+  refresh interval is 15 seconds. Opening a dialog pauses refresh.
 - Hover over a network and select **Connect**. Confirm an open or saved
   network, or enter a personal WPA/WPA2/WPA3 password. Enter submits the
   dialog. Escape or leaving the page discards the input.
@@ -67,7 +70,9 @@ NetworkManager and the session's authorization agent decide which operations
 are allowed. Passwords travel over the helper's standard input. The shell
 does not read saved passwords or keep its own credential store. A new
 connection starts as a volatile profile and is saved by NetworkManager only
-after successful activation. No helper runs continuously.
+after successful activation. The page reuses a single helper and libnm
+client across clicks. Leaving the page releases the session once any
+in-flight command finishes.
 
 For a manual check, start Full Shell with `hks-shell --settings` in a Wayland
 session with a spare adapter or test access point. Check light and dark themes

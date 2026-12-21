@@ -49,11 +49,9 @@ impl Preview {
                 || s.theme_animating()
         }) {
             5_000_000
-        } else if self
-            .content
-            .settings()
-            .is_some_and(|s| s.sound_pending() || s.wallpaper_pending())
-        {
+        } else if self.content.settings().is_some_and(|s| {
+            s.sound_pending() || s.wallpaper_pending() || s.wifi_needs_fallback_poll()
+        }) {
             16_000_000
         } else if banner {
             40_000_000
@@ -80,14 +78,24 @@ impl Preview {
                 .unwrap_or_else(|e| crate::diagnostics::wayland_failure("flush", e));
             // Read close/resize events even while continuously animating.
             if let Some(guard) = events.prepare_read() {
-                use rustix::event::Timespec;
-                let mut fds = [wayland];
+                use rustix::event::{PollFd, PollFlags, Timespec};
                 let timeout = Timespec {
                     tv_sec: 0,
                     tv_nsec: self.timeout_ns(),
                 };
-                crate::wayland_io::wait(&mut fds, &timeout);
-                crate::wayland_io::read(guard, fds[0].revents())
+                let ready = if let Some(done) = self.content.settings().and_then(|s| s.wifi_ready())
+                {
+                    // A completed Wi-Fi command closes its pipe. Do not wait
+                    // for the next timer or pointer event to show the result.
+                    let mut fds = [wayland, PollFd::new(done, PollFlags::IN)];
+                    crate::wayland_io::wait(&mut fds, &timeout);
+                    fds[0].revents()
+                } else {
+                    let mut fds = [wayland];
+                    crate::wayland_io::wait(&mut fds, &timeout);
+                    fds[0].revents()
+                };
+                crate::wayland_io::read(guard, ready)
                     .unwrap_or_else(|e| crate::diagnostics::wayland_failure("read", e));
             }
         } else {

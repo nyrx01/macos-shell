@@ -1,6 +1,8 @@
 """Wi-Fi fixtures never contact the system bus or operate a real adapter."""
 import importlib.util
+import io
 import json
+import os
 from pathlib import Path
 import unittest
 from unittest.mock import Mock, patch
@@ -109,6 +111,37 @@ class WifiTests(unittest.TestCase):
         bridge.perform(self.client, self.device, dict(action="power", device="/wifi0", enabled=False))
         self.assertEqual(run.call_args.args[4], "WirelessEnabled")
         self.assertFalse(run.call_args.args[5].unpack())
+
+    @unittest.skipIf(NM is None, "libnm introspection not installed")
+    def test_power_reuses_client_without_rescanning_or_reloading_profiles(self):
+        nm = Mock()
+        nm.Client.new.return_value = self.client
+        nm.DeviceWifi = type(self.device)
+        self.client.get_devices.return_value = [self.device]
+        bridge.GLib = GLib
+        commands = [dict(action="power", device="/wifi0", enabled=value)
+                    for value in (False, True, False, True)]
+
+        def set_radio(*args):
+            self.client.wireless_get_enabled.return_value = args[5].unpack()
+
+        reader, writer = os.pipe()
+        with os.fdopen(writer, "wb") as stream:
+            for command in commands:
+                stream.write(json.dumps(command).encode() + b"\n")
+
+        output = io.StringIO()
+        with os.fdopen(reader, "rb", buffering=0) as stream, \
+                patch.object(bridge, "NM", nm, create=True), \
+                patch.object(bridge, "run_async", side_effect=set_radio), \
+                patch.object(bridge.signal, "alarm"):
+            bridge.serve(stream, output)
+        self.assertEqual([json.loads(line) for line in output.getvalue().splitlines()],
+                         [{"enabled": c["enabled"]} for c in commands])
+        nm.Client.new.assert_called_once_with(None)
+        self.client.get_connections.assert_not_called()
+        self.device.get_access_points.assert_not_called()
+        self.device.request_scan_async.assert_not_called()
 
     def test_disabled_radio_never_lists_stale_aps(self):
         self.client.wireless_get_enabled.return_value = False

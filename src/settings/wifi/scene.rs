@@ -123,7 +123,7 @@ impl Wifi {
     }
 
     pub(in crate::settings) fn hit(&self, c: Rect, p: [f64; 2]) -> Option<WifiHit> {
-        if self.job.is_some() {
+        if self.busy() {
             return None;
         }
         if let Some(dialog) = &self.dialog {
@@ -254,7 +254,7 @@ impl Settings {
                 root,
                 scan(c),
                 if enabled { "Scan Again" } else { "Retry" },
-                wifi.job.is_none(),
+                !wifi.busy(),
                 self.wifi_hover(WifiHit::Scan),
                 ButtonStyle::Outlined,
             );
@@ -388,7 +388,7 @@ impl Settings {
             } else {
                 "•••"
             },
-            self.wifi.job.is_none(),
+            !self.wifi.busy(),
             self.wifi_hover(WifiHit::Details(i)),
             ButtonStyle::Outlined,
         );

@@ -8,8 +8,8 @@ use super::{Hit, Page, Settings};
 use crate::animation::ToggleMotion;
 use crate::renderer::hierarchy::Rect;
 
-use backend::{Action, Network, Reply, State};
-use std::sync::mpsc::{Receiver, TryRecvError};
+use backend::{Action, Job, Network, Reply, State, Worker};
+use std::sync::mpsc::TryRecvError;
 use std::time::{Duration, Instant};
 
 pub(super) fn view(c: Rect) -> Rect {
@@ -49,7 +49,10 @@ impl Dialog {
 #[derive(Default)]
 pub(super) struct Wifi {
     state: Option<State>,
-    job: Option<Receiver<Reply>>,
+    worker: Option<Worker>,
+    job: Option<Job>,
+    requested_power: Option<bool>,
+    check_after_scan: bool,
     progress: Option<&'static str>,
     error: Option<String>,
     refresh: Option<Instant>,
@@ -61,13 +64,13 @@ pub(super) struct Wifi {
 
 impl Wifi {
     pub(super) fn reset(&mut self) {
-        self.scroll = 0.0;
-        self.dialog = None;
-        self.refresh = None;
-        self.collapsed = false;
-        self.power = None;
-        self.error = None;
-        self.state = None;
+        // Dropping the sender closes this page's worker and its libnm session.
+        *self = Self::default();
+    }
+
+    fn busy(&self) -> bool {
+        self.job.is_some()
+            && (self.requested_power.is_some() || self.progress.is_some() || self.state.is_none())
     }
 
     fn networks(&self) -> &[Network] {
@@ -75,46 +78,96 @@ impl Wifi {
     }
 
     fn start(&mut self, action: Action) {
-        if self.job.is_some() {
+        if self.busy() {
             return;
         }
         let device = self
             .state
             .as_ref()
             .map_or_else(String::new, |s| s.device.clone());
-        // Periodic snapshots should not flash a busy message.
-        self.progress = if matches!(action, Action::Read) && self.state.is_some() {
-            None
-        } else {
-            Some(action.progress())
-        };
-        self.error = None;
+        self.progress = action.progress();
+        if let Action::Power { enabled } = action {
+            self.requested_power = Some(enabled);
+            self.power
+                .get_or_insert_with(|| ToggleMotion::new(!enabled))
+                .update(enabled, Instant::now());
+        }
+        if !matches!(action, Action::Read) {
+            self.error = None;
+        }
         self.dialog = None;
-        self.job = Some(backend::start(device, action));
+        // A click can supersede an automatic read. Each request owns its
+        // reply channel, so a late snapshot cannot overwrite the user's action.
+        self.job = Some(
+            self.worker
+                .get_or_insert_with(Worker::new)
+                .submit(device, action),
+        );
     }
 
     fn poll(&mut self) -> bool {
         let Some(job) = &self.job else {
             if self.dialog.is_none() && self.refresh.is_none_or(|t| t <= Instant::now()) {
                 self.start(Action::Read);
-                return true;
+                return self.state.is_none();
             }
             return false;
         };
-        let reply = match job.try_recv() {
+        let reply = match job.reply.try_recv() {
             Ok(reply) => reply,
             Err(TryRecvError::Empty) => return false,
-            Err(TryRecvError::Disconnected) => Reply {
-                state: None,
-                error: Some("Wi-Fi helper unavailable or timed out.".into()),
-            },
+            Err(TryRecvError::Disconnected) => {
+                self.worker = None;
+                Reply {
+                    enabled: None,
+                    state: None,
+                    error: Some("Wi-Fi helper unavailable or timed out.".into()),
+                }
+            }
         };
         self.job = None;
-        self.progress = None;
+        let progress = self.progress.take();
+        let requested = self.requested_power.take();
+        let changed = progress.is_some() || self.error != reply.error || requested.is_some();
         self.error = reply.error;
+        let now = Instant::now();
+        self.refresh = Some(now + Duration::from_secs(15));
+        if requested.is_some()
+            && let Some(state) = self.state.as_mut()
+        {
+            // Keep the existing page mounted. The radio acknowledgement
+            // changes only the switch. New APs arrive after NM's own scan.
+            if let Some(enabled) = reply.enabled {
+                state.enabled = enabled;
+                if !enabled {
+                    state.ip = None;
+                    state.networks.retain_mut(|network| {
+                        network.connected = false;
+                        network.strength = None;
+                        network.frequency = None;
+                        network.target.bssid = None;
+                        network.known()
+                    });
+                }
+            }
+            self.check_after_scan =
+                requested == Some(true) && state.enabled && self.error.is_none();
+            if self.check_after_scan || reply.enabled.is_none() {
+                self.refresh = Some(now + Duration::from_secs(1));
+            }
+            return true;
+        }
+        if std::mem::take(&mut self.check_after_scan)
+            && reply
+                .state
+                .as_ref()
+                .is_some_and(|s| s.enabled && s.networks.iter().all(|n| n.strength.is_none()))
+        {
+            self.refresh = Some(now + Duration::from_secs(3));
+        }
+        let changed = changed || self.state != reply.state;
         self.state = reply.state;
-        self.refresh = Some(Instant::now() + Duration::from_secs(15));
-        true
+        changed
     }
 
     pub(super) fn is_modal(&self) -> bool {
@@ -169,7 +222,7 @@ impl Wifi {
     }
 
     pub(super) fn activate(&mut self, hit: WifiHit) {
-        if self.job.is_some() {
+        if self.busy() {
             return;
         }
         if hit == WifiHit::Scan {
@@ -231,6 +284,22 @@ impl Settings {
         self.page == Page::Wifi && !self.wifi.is_modal()
     }
 
+    pub fn wifi_ready(&self) -> Option<&std::io::PipeReader> {
+        if !self.wifi_active() {
+            return None;
+        }
+        self.wifi.job.as_ref()?.ready.as_ref()
+    }
+
+    pub fn wifi_needs_fallback_poll(&self) -> bool {
+        self.wifi_active()
+            && self
+                .wifi
+                .job
+                .as_ref()
+                .is_some_and(|job| job.ready.is_none())
+    }
+
     pub(super) fn wifi_animating(&self) -> bool {
         self.wifi.power.as_ref().is_some_and(ToggleMotion::active)
     }
@@ -248,7 +317,10 @@ impl Settings {
             .wifi
             .power
             .get_or_insert_with(|| ToggleMotion::new(state.enabled));
-        power.update(state.enabled, Instant::now()) || changed
+        power.update(
+            self.wifi.requested_power.unwrap_or(state.enabled),
+            Instant::now(),
+        ) || changed
     }
 
     pub fn wifi_password_focused(&self) -> bool {

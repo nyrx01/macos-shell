@@ -1,4 +1,4 @@
-"""One private JSON request on stdin. Only NetworkManager handles saved secrets."""
+"""A private libnm session for one open Wi-Fi page. One JSON request/reply per line."""
 import json
 import os
 import pwd
@@ -108,7 +108,7 @@ def snapshot(client, device):
 
 
 def run_async(start, finish, *args):
-    # A short-lived worker owns this GLib context. Never block Wayland dispatch.
+    # This GLib context belongs to the helper, separate from Wayland dispatch.
     results = []
     start(*args, None, lambda obj, result, *_: results.append(result), None)
     while not results:
@@ -214,22 +214,20 @@ def perform(client, device, request):
         run_async(profile.delete_async, profile.delete_finish)
     elif action == "auto_join":
         require(profile)
-        profile.get_setting_connection().props.autoconnect = request["enabled"]
-        run_async(profile.commit_changes_async, profile.commit_changes_finish, True)
+        setting = profile.get_setting_connection()
+        previous = setting.get_autoconnect()
+        setting.props.autoconnect = request["enabled"]
+        try:
+            run_async(profile.commit_changes_async, profile.commit_changes_finish, True)
+        except GLib.Error:
+            setting.props.autoconnect = previous
+            raise
     else:
         raise WifiError("Unsupported Wi-Fi action.")
 
 
-def handle(request):
-    global GLib, NM
+def handle(client, request):
     try:
-        import gi
-        gi.require_version("NM", "1.0")
-        from gi.repository import GLib, NM
-    except (ImportError, ValueError):
-        return {"error": "Install PyGObject and libnm introspection."}
-    try:
-        client = NM.Client.new(None)
         require(client.get_nm_running(), "NetworkManager is not running.")
         devices = [d for d in client.get_devices() if isinstance(d, NM.DeviceWifi)]
         require(devices, "No Wi-Fi adapter found.")
@@ -251,14 +249,53 @@ def handle(request):
         }.get(request["action"], "NetworkManager refused the request. Check permissions.")
     except WifiError as error:
         result["error"] = str(error)
-    result["state"] = snapshot(client, device)
+    if request["action"] == "power":
+        # The switch does not need a scan or a rebuild of every saved profile.
+        result["enabled"] = client.wireless_get_enabled()
+    else:
+        result["state"] = snapshot(client, device)
     return result
 
 
+def serve(stream, output):
+    # Keep dispatching the libnm cache's D-Bus signals between requests.
+    loop = GLib.MainLoop()
+    client = None
+
+    def receive(_source, _condition):
+        nonlocal client
+        line = stream.readline()
+        if not line:
+            loop.quit()
+            return False
+        signal.alarm(45)
+        try:
+            if client is None:
+                client = NM.Client.new(None)
+            result = handle(client, json.loads(line))
+        except GLib.Error:
+            client = None
+            result = {"error": "Cannot reach NetworkManager."}
+        except Exception:
+            # Never include a raw library error, SSID or credential in an error message.
+            client = None
+            result = {"error": "Wi-Fi request failed."}
+        print(json.dumps(result), file=output, flush=True)
+        signal.alarm(0)
+        return True
+
+    GLib.io_add_watch(stream.fileno(), GLib.PRIORITY_DEFAULT,
+                      GLib.IO_IN | GLib.IO_HUP | GLib.IO_ERR, receive)
+    loop.run()
+
+
 if __name__ == "__main__":
-    signal.alarm(45)
     try:
-        print(json.dumps(handle(json.load(sys.stdin))))
-    except Exception:
-        # Library errors can contain network names or credentials.
-        print(json.dumps({"error": "Wi-Fi request failed."}))
+        import gi
+        gi.require_version("NM", "1.0")
+        from gi.repository import GLib, NM
+    except (ImportError, ValueError):
+        for _ in sys.stdin.buffer:
+            print(json.dumps({"error": "Install PyGObject and libnm introspection."}), flush=True)
+    else:
+        serve(sys.stdin.buffer, sys.stdout)
