@@ -68,6 +68,22 @@ pub(super) const SETTINGS_ICONS: &[(&str, &[u8])] = &[
         include_bytes!("../../../assets/icons/settings/audio-display.svg"),
     ),
     (
+        "settings-lock",
+        include_bytes!("../../../assets/icons/settings/lock.svg"),
+    ),
+    (
+        "settings-signal-1",
+        include_bytes!("../../../assets/icons/settings/signal-1.svg"),
+    ),
+    (
+        "settings-signal-2",
+        include_bytes!("../../../assets/icons/settings/signal-2.svg"),
+    ),
+    (
+        "settings-signal-3",
+        include_bytes!("../../../assets/icons/settings/signal-3.svg"),
+    ),
+    (
         "settings-wifi",
         include_bytes!("../../../assets/icons/settings/wifi.svg"),
     ),

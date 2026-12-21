@@ -17,6 +17,7 @@ impl Preview {
                 || s.scroll_animating()
                 || s.toggles_animating()
                 || s.notification_active()
+                || s.wifi_active()
                 || s.displays_active()
                 || s.system_theme_pending()
                 || s.glass_pending()
@@ -59,7 +60,7 @@ impl Preview {
         } else if self
             .content
             .settings()
-            .is_some_and(|s| s.notification_active() || s.displays_active())
+            .is_some_and(|s| s.notification_active() || s.displays_active() || s.wifi_active())
         {
             250_000_000
         } else {

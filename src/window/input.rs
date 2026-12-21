@@ -307,7 +307,7 @@ impl Dispatch<wl_keyboard::WlKeyboard, ()> for Preview {
                         }
                         return;
                     }
-                    if settings_input_debug() {
+                    if settings_input_debug() && !settings.wifi_password_focused() {
                         eprintln!("[settings-input] keyboard key={key} alt={alt}");
                     }
                     if settings.wallpaper_editor_key(key) {

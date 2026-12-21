@@ -32,6 +32,15 @@ impl Settings {
         }
         let c = sound_content(l.content);
         let now = std::time::Instant::now();
+        if self.page == Page::Wifi && contains(super::wifi::view(l.content), design_point(p)) {
+            return !self.wifi.is_modal()
+                && self.scroll_motion[6].wheel(
+                    self.wifi.scroll,
+                    delta / UI_SCALE,
+                    self.wifi.limit(l.content),
+                    now,
+                );
+        }
         if self.page == Page::Launcher && contains(launcher_view(l.content), design_point(p)) {
             return self.scroll_motion[5].wheel(
                 self.launcher_scroll,
@@ -101,6 +110,11 @@ impl Settings {
         let now = std::time::Instant::now();
         let limit = scroll_limit(l.sidebar, &self.query);
         let mut changed = self.scroll_motion[0].tick(&mut self.sidebar_scroll, limit, now);
+        if self.page == Page::Wifi {
+            let limit = self.wifi.limit(l.content);
+            self.wifi.scroll = self.wifi.scroll.min(limit);
+            changed |= self.scroll_motion[6].tick(&mut self.wifi.scroll, limit, now);
+        }
         if self.page == Page::Launcher {
             changed |= self.scroll_motion[5].tick(
                 &mut self.launcher_scroll,

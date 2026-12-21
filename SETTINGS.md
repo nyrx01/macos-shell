@@ -12,7 +12,7 @@ Sidebar groups, in display and keyboard order:
 
 General owns configuration and links to system information. Launcher owns search, launcher geometry, material, opacity and navigation. Appearance owns the system color scheme, not individual component options.
 
-Next implementation phases: connectivity through NetworkManager / BlueZ; power through UPower; desktop/dock and menu bar when their actual features exist; accessibility and localization with real supported capabilities. No dummy toggles or unsupported settings should be presented as working. Displays persistence and arrangement editing remain follow-up work. Focus scheduling is a separate follow-up, not a rewrite of Notifications.
+Next implementation phases include Network through NetworkManager, Bluetooth through BlueZ, power through UPower; desktop/dock and menu bar when their actual features exist; accessibility and localization with real supported capabilities. No dummy toggles or unsupported settings should be presented as working. Displays persistence and arrangement editing remain follow-up work. Focus scheduling is a separate follow-up, not a rewrite of Notifications.
 
 Mouse side buttons navigate Settings history like browser Back/Forward, using the same action as the header arrows. Both evdev SIDE/EXTRA and BACK/FORWARD are supported on button press; history does not wrap at either end. Navigation stays local to the Settings window and does not interrupt an active slider drag or modal wallpaper crop.
 
@@ -41,3 +41,37 @@ worker sends SIGTERM through a Linux pidfd for the old swaybg instance.
 It checks the executable, user, arguments and Wayland session again before
 signalling. If a handle is unavailable or the identity changes, the old
 process is left alone and Settings reports that it could not confirm exit.
+
+## Wi-Fi
+
+Full Shell uses [Apple’s Wi-Fi settings](https://support.apple.com/guide/mac-help/mh11935/mac)
+as a reference for the current network, Known Networks, Other Networks,
+hover actions and network details. Linux network management stays with NetworkManager.
+
+- Turn Wi-Fi on or off with the switch. **Scan Again** requests a new scan.
+  Automatic refresh reads the existing list every 15 seconds while this page
+  is visible. Opening a dialog pauses refresh.
+- Hover over a network and select **Connect**. Confirm an open or saved
+  network, or enter a personal WPA/WPA2/WPA3 password. Enter submits the
+  dialog. Escape or leaving the page discards the input.
+- Use **Details** or **•••** for security, frequency, BSSID and the active
+  IPv4 address when available. Saved profiles have Auto-Join and a
+  confirmation before removal. Removing an active profile can disconnect it.
+- With multiple adapters, the page uses the connected managed adapter, or
+  the first managed adapter. The radio switch affects Wi-Fi system-wide.
+  Create enterprise profiles and configure hidden networks with NetworkManager.
+  A compatible saved profile can be used when its access point is visible.
+
+The embedded helper uses libnm with the signed-in user's permissions.
+NetworkManager and the session's authorization agent decide which operations
+are allowed. Passwords travel over the helper's standard input. The shell
+does not read saved passwords or keep its own credential store. A new
+connection starts as a volatile profile and is saved by NetworkManager only
+after successful activation. No helper runs continuously.
+
+For a manual check, start Full Shell with `hks-shell --settings` in a Wayland
+session with a spare adapter or test access point. Check light and dark themes
+and the minimum window size. Try a wrong password, then a correct one. Confirm
+that only the successful connection appears as saved. Check reconnect,
+Auto-Join, disconnect and both cancel and confirm for profile removal.
+Use an isolated test session for the radio switch.

@@ -15,6 +15,8 @@ impl Settings {
         if self.page == Page::Displays && page != Page::Displays {
             self.displays.decide(false);
         }
+        self.wifi.reset();
+        self.scroll_motion[6].cancel();
         self.page = page;
         self.sidebar_drag = None;
         self.launcher_opacity_drag = None;
@@ -125,20 +127,32 @@ impl Settings {
     pub fn text_cursor(&self) -> bool {
         matches!(
             self.hover,
-            Some(Hit::Search | Hit::NotificationSearch | Hit::DisplayCustomInput)
+            Some(
+                Hit::Search
+                    | Hit::NotificationSearch
+                    | Hit::DisplayCustomInput
+                    | Hit::Wifi(super::wifi::WifiHit::Password)
+            )
         )
     }
     pub fn search_focused(&self) -> bool {
-        self.search_focused || self.notification_search_focused || self.display_custom.is_some()
+        self.wifi_password_focused()
+            || self.search_focused
+            || self.notification_search_focused
+            || self.display_custom.is_some()
     }
     pub fn unfocus_search(&mut self) -> bool {
-        let was = self.search_focused();
+        let was = self.wifi.cancel() || self.search_focused();
         self.search_focused = false;
         self.notification_search_focused = false;
         self.display_custom = None;
         was
     }
     pub fn edit_search(&mut self, text: &str, backspace: bool, clear: bool) {
+        if self.wifi_password_focused() {
+            self.wifi.edit(text, backspace, clear);
+            return;
+        }
         if let Some((_, input)) = self.display_custom.as_mut() {
             if clear {
                 input.clear();
@@ -186,6 +200,10 @@ impl Settings {
         self.hover = None;
     }
     pub fn submit_search(&mut self, size: [u32; 2]) {
+        if self.wifi.is_modal() {
+            self.wifi.activate(super::wifi::WifiHit::Confirm);
+            return;
+        }
         if self.display_custom.is_some() {
             self.apply_custom_scale();
             return;

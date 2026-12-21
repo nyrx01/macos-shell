@@ -14,6 +14,7 @@ use super::sound::{SoundHit, sound_content, sound_point};
 use super::wallpaper::{
     crop_controls, crop_image_rect, wallpaper_add, wallpaper_aspect, wallpaper_rows, wallpaper_view,
 };
+use super::wifi::WifiHit;
 use super::{Hit, Page, Settings, contains, design_point, layout};
 
 pub(super) fn hit(
@@ -99,6 +100,17 @@ impl Settings {
         alert || notification || display
     }
     pub fn menu_key(&mut self, size: [u32; 2], key: u32) -> bool {
+        if self.wifi.is_modal() {
+            match key {
+                1 => {
+                    self.wifi.cancel();
+                }
+                28 | 96 => self.submit_search(size),
+                103 | 108 => {}
+                _ => return false,
+            }
+            return true;
+        }
         if self.display_custom.is_some() && matches!(key, 1 | 103 | 108) {
             if key == 1 {
                 self.display_custom = None;
@@ -125,6 +137,12 @@ impl Settings {
                 return Some(hit);
             }
             return contains(crop_image_rect(size, e), p).then_some(Hit::CropPan);
+        }
+        if self.page == Page::Wifi
+            && let Some(l) = layout(size)
+            && let Some(hit) = self.wifi.hit(l.content, design_point(p))
+        {
+            return Some(Hit::Wifi(hit));
         }
         if self.page == Page::Displays
             && let Some(l) = layout(size)
@@ -281,6 +299,7 @@ impl Settings {
                 Some(
                     Hit::Search
                         | Hit::NotificationSearch
+                        | Hit::Wifi(WifiHit::Password)
                         | Hit::DisplayCustomInput
                         | Hit::NotificationMenuDismiss
                         | Hit::Audio(SoundHit::DismissMenu)
@@ -296,6 +315,12 @@ impl Settings {
         for motion in &mut self.scroll_motion {
             motion.cancel();
         }
+        if matches!(
+            target,
+            Some(Hit::Search | Hit::ClearSearch | Hit::Category(_))
+        ) {
+            self.wifi.cancel();
+        }
         self.search_focused = matches!(target, Some(Hit::Search | Hit::ClearSearch));
         self.notification_search_focused = matches!(
             target,
@@ -305,6 +330,7 @@ impl Settings {
             self.display_custom = None;
         }
         match target {
+            Some(Hit::Wifi(hit)) => self.wifi.activate(hit),
             Some(Hit::Search) => {}
             Some(Hit::SidebarScrollbar) => {
                 if let Some(l) = layout(size)

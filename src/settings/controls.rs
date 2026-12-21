@@ -349,9 +349,11 @@ fn control_shadow(rect: Rect, radius: f32) -> LayerNode {
 
 impl Settings {
     pub fn toggles_animating(&self) -> bool {
-        self.toggle_visual
-            .as_ref()
-            .is_some_and(|v| v.iter().any(|x| x.active()))
+        self.wifi_animating()
+            || self
+                .toggle_visual
+                .as_ref()
+                .is_some_and(|v| v.iter().any(|x| x.active()))
     }
     pub fn poll_toggles(&mut self) -> bool {
         let prefs = &self.config.notifications;

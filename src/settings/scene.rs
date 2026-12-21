@@ -88,6 +88,7 @@ impl Settings {
         ));
 
         match self.page {
+            Page::Wifi => self.wifi_scene(&mut content, l.content),
             Page::General => self.general_scene(&mut content, l.content),
             Page::Launcher => self.launcher_scene(&mut content, l.content),
             Page::Appearance => self.appearance_scene(&mut content, l.content),
@@ -106,7 +107,7 @@ impl Settings {
             Page::Accessibility => self.accessibility_scene(&mut content, l.content),
             page => {
                 let message = match page {
-                    Page::Wifi | Page::Bluetooth | Page::Network => {
+                    Page::Bluetooth | Page::Network => {
                         "Network integration is not implemented yet."
                     }
                     Page::Battery => "Power management integration is not implemented yet.",

@@ -15,6 +15,7 @@ mod sound;
 #[cfg(test)]
 mod tests;
 mod wallpaper;
+mod wifi;
 
 use crate::renderer::hierarchy::Rect;
 use crate::renderer::layout::horizontal_split;
@@ -178,6 +179,7 @@ enum Hit {
     NotificationAppFlag(usize, usize),
     NotificationClear,
     NotificationTest,
+    Wifi(wifi::WifiHit),
     DisplaySelect(usize),
     DisplayPicker(usize),
     DisplayItem(usize),
@@ -197,13 +199,14 @@ pub struct Settings {
     history_index: usize,
     sidebar_scroll: f32,
     sidebar_drag: Option<f32>, // offset from thumb top in design pixels
-    scroll_motion: [crate::animation::SmoothScroll; 6],
+    scroll_motion: [crate::animation::SmoothScroll; 7],
     launcher_scroll: f32,
     system_theme_job: Option<std::sync::mpsc::Receiver<Result<(), String>>>,
     system_theme_status: Option<String>,
     glass_job: Option<std::thread::JoinHandle<String>>,
     glass_status: Option<String>,
     theme_motion: Option<crate::animation::Track>,
+    wifi: wifi::Wifi,
     displays: crate::displays::Displays,
     display_scroll: f32,
     display_menu: Option<usize>,
@@ -270,6 +273,7 @@ impl Settings {
             glass_job: None,
             glass_status: None,
             theme_motion: None,
+            wifi: Default::default(),
             displays: Default::default(),
             display_scroll: 0.0,
             display_menu: None,

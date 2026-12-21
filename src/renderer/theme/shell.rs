@@ -93,6 +93,10 @@ pub fn dark_scene_icon(name: &mut String) {
             name.as_str(),
             "filetype:settings-search"
                 | "filetype:settings-clear"
+                | "filetype:settings-lock"
+                | "filetype:settings-signal-1"
+                | "filetype:settings-signal-2"
+                | "filetype:settings-signal-3"
                 | "filetype:settings-nav-back"
                 | "filetype:settings-nav-forward"
                 | "filetype:settings-dropdown"

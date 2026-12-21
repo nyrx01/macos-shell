@@ -76,6 +76,14 @@ dedicated rendering code and assets. Launcher still reads the shared config.
 It skips the `sound` and `notifications` tables. Full Shell needs Python 3 and
 PyGObject for its notification service.
 
+The development version of Full Shell optionally uses NetworkManager and
+the Python libnm bindings for [Wi-Fi settings](SETTINGS.md#wi-fi). On Arch,
+use `networkmanager`, `libnm` and `python-gobject`. On Debian or Ubuntu,
+use `network-manager`, `gir1.2-nm-1.0` and `python3-gi`. NetworkManager needs
+to be running and managing the adapter. If you already use a different
+network manager, leave it in place unless you intend to migrate.
+The rest of the shell works without this integration.
+
 Both installer profiles exclude developer windows. To use one, build from
 the repository root with `cargo build --release --locked --features lab`.
 The `launcher-only` feature takes precedence if both features are enabled.
