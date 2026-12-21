@@ -77,8 +77,8 @@ impl Preview {
                 self.dirty |= s.poll_displays();
                 self.dirty |= s.poll_wallpaper();
 
-                let wifi_changed = s.poll_wifi();
-                if s.poll_scroll(self.size) || wifi_changed {
+                let bridge_changed = s.poll_bridge();
+                if s.poll_scroll(self.size) || bridge_changed {
                     self.dirty = true;
                     self.hover(self.pointer_position);
                 }

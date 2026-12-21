@@ -25,7 +25,7 @@ def main():
                 "src/notifications.rs", "src/audio.rs", "src/displays.rs",
                 "src/wallpaper.rs", "src/system_glass.rs", "src/config/shell.rs",
                 "src/renderer/groups.rs", "assets/shaders/control_glass.wgsl",
-                "scripts/wifi-bridge.py", "assets/icons/settings/sound.svg"]),
+                "scripts/wifi-bridge.py", "scripts/device-bridge.py", "assets/icons/settings/sound.svg"]),
         (full and args.lab, ["src/window/lab.rs", "assets/shaders/lab_glass.wgsl"]),
         # The external backend only belongs to the standalone experiment.
         (False, ["src/liquid_lab.rs", "assets/shaders/lab_resolve.wgsl"]),

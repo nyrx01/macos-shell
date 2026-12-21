@@ -1,6 +1,6 @@
 //! Configuration links, language, accessibility and system information.
 
-use super::controls::{add_group, group_row, label};
+use super::controls::{add_group, add_toggle_progress, group_row, label, toggle_rect};
 use super::{Hit, Page, SECONDARY, Settings, group_rect};
 use crate::renderer::hierarchy::{LayerNode, Rect};
 
@@ -132,16 +132,58 @@ impl Settings {
     pub(super) fn accessibility_scene(&self, content: &mut LayerNode, area: Rect) {
         let [_, y, _, _] = area.0;
         let [group_x, _, group_w, _] = group_rect(area, 59.0, 1).0;
-        let reduced = self.config.glass.reduce_transparency;
         add_group(
             content,
             area,
-            59.0,
-            "Display",
-            &[("Reduce transparency", if reduced { "On" } else { "Off" })],
+            59.,
+            "Display & Motion",
+            &[("Reduce Transparency", ""), ("Reduce Motion", "")],
             false,
             false,
         );
-        content.children.push(label([group_x+4.0,y+135.0,group_w-8.0,44.0],"Launcher transparency is managed in Launcher. More accessibility controls are not implemented yet.",12.0,SECONDARY));
+        for (i, (index, on, hit)) in [
+            (
+                3,
+                self.config.glass.reduce_transparency,
+                Hit::ReduceTransparency,
+            ),
+            (
+                9,
+                self.config.notifications.reduce_motion,
+                Hit::NotificationFlag(3),
+            ),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            add_toggle_progress(
+                content,
+                toggle_rect(group_row(area, 59., i, 0.)),
+                self.toggle_progress(index, on),
+                self.hover == Some(hit),
+            );
+        }
+        for (top, text) in [
+            (
+                165.,
+                "Reduce transparency in the launcher, sidebar and notifications.",
+            ),
+            (188., "Reduce motion in notification banners."),
+        ] {
+            content.children.push(label(
+                [group_x + 4., y + top, group_w - 8., 22.],
+                text,
+                12.,
+                SECONDARY,
+            ));
+        }
+        if let Some(status) = &self.status {
+            content.children.push(label(
+                [group_x + 4., y + 224., group_w - 8., 48.],
+                status,
+                12.,
+                SECONDARY,
+            ));
+        }
     }
 }

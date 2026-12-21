@@ -16,6 +16,7 @@ impl Settings {
             self.displays.decide(false);
         }
         self.wifi.reset();
+        self.devices = Default::default();
         self.scroll_motion[6].cancel();
         self.page = page;
         self.sidebar_drag = None;

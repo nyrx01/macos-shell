@@ -105,17 +105,11 @@ impl Settings {
             Page::Language => self.language_scene(&mut content, l.content),
             Page::About => self.about_scene(&mut content, l.content),
             Page::Accessibility => self.accessibility_scene(&mut content, l.content),
-            page => {
-                let message = match page {
-                    Page::Bluetooth | Page::Network => {
-                        "Network integration is not implemented yet."
-                    }
-                    Page::Battery => "Power management integration is not implemented yet.",
-                    Page::DesktopDock | Page::MenuBar => {
-                        "Desktop integration is not implemented yet."
-                    }
-                    _ => "This section is not implemented yet.",
-                };
+            Page::Bluetooth | Page::Network | Page::Battery => {
+                self.device_scene(&mut content, l.content)
+            }
+            Page::DesktopDock | Page::MenuBar => {
+                let message = "Desktop integration is not implemented yet.";
                 content.children.push(label(
                     [group_x + 4.0, y + 66.0, group_w - 8.0, 30.0],
                     message,

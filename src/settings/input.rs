@@ -65,6 +65,16 @@ pub(super) fn hit(
             return Some(Hit::GlassDensity);
         }
     }
+    if page == Page::Accessibility {
+        for (i, target) in [Hit::ReduceTransparency, Hit::NotificationFlag(3)]
+            .into_iter()
+            .enumerate()
+        {
+            if contains(toggle_rect(group_row(l.content, 59., i, 0.)), p) {
+                return Some(target);
+            }
+        }
+    }
     if page == Page::Focus && contains(toggle_rect(group_row(l.content, 59.0, 0, 0.0)), p) {
         return Some(Hit::NotificationFlag(0));
     }
@@ -100,6 +110,9 @@ impl Settings {
         alert || notification || display
     }
     pub fn menu_key(&mut self, size: [u32; 2], key: u32) -> bool {
+        if key == 1 && self.devices.cancel() {
+            return true;
+        }
         if self.wifi.is_modal() {
             match key {
                 1 => {
@@ -137,6 +150,12 @@ impl Settings {
                 return Some(hit);
             }
             return contains(crop_image_rect(size, e), p).then_some(Hit::CropPan);
+        }
+        if self.device_page()
+            && let Some(l) = layout(size)
+            && let Some(hit) = self.devices.hit(l.content, design_point(p))
+        {
+            return Some(hit);
         }
         if self.page == Page::Wifi
             && let Some(l) = layout(size)
@@ -330,6 +349,7 @@ impl Settings {
             self.display_custom = None;
         }
         match target {
+            Some(Hit::Device(hit)) => self.devices.activate(self.page, hit),
             Some(Hit::Wifi(hit)) => self.wifi.activate(hit),
             Some(Hit::Search) => {}
             Some(Hit::SidebarScrollbar) => {

@@ -76,13 +76,24 @@ dedicated rendering code and assets. Launcher still reads the shared config.
 It skips the `sound` and `notifications` tables. Full Shell needs Python 3 and
 PyGObject for its notification service.
 
-The development version of Full Shell optionally uses NetworkManager and
-the Python libnm bindings for [Wi-Fi settings](SETTINGS.md#wi-fi). On Arch,
-use `networkmanager`, `libnm` and `python-gobject`. On Debian or Ubuntu,
-use `network-manager`, `gir1.2-nm-1.0` and `python3-gi`. NetworkManager needs
-to be running and managing the adapter. If you already use a different
-network manager, leave it in place unless you intend to migrate.
-The rest of the shell works without this integration.
+### Device settings services
+
+Development builds of Full Shell embed the [device settings helpers](SETTINGS.md#bluetooth).
+They use Python 3 and PyGObject (Gio and GLib) with your normal user permissions.
+On Arch, install `python-gobject`. On Debian or Ubuntu, install `python3-gi`.
+The services below are optional. The rest of the shell works without them.
+
+| Page | Runtime services |
+| --- | --- |
+| Wi-Fi and Network | NetworkManager managing your adapter. Wi-Fi also needs libnm introspection. Use `networkmanager` and `libnm` on Arch or `network-manager` and `gir1.2-nm-1.0` on Debian or Ubuntu. |
+| Bluetooth | BlueZ (`bluez`) and a running Bluetooth service. Pairing uses your session’s default Bluetooth agent. |
+| Battery | UPower (`upower`) for battery statistics. Energy Mode uses the power-profiles-daemon D-Bus API when available. |
+
+Keep your existing network manager if you use another one. Avoid running two
+power profile managers at once. Settings does not start privileged commands
+or install system services.
+
+### Developer windows
 
 Both installer profiles exclude developer windows. To use one, build from
 the repository root with `cargo build --release --locked --features lab`.

@@ -4,18 +4,13 @@ mod scene;
 #[cfg(test)]
 mod tests;
 
+use super::controls::device_view as view;
 use super::{Hit, Page, Settings};
 use crate::animation::ToggleMotion;
-use crate::renderer::hierarchy::Rect;
 
 use backend::{Action, Job, Network, Reply, State, Worker};
 use std::sync::mpsc::TryRecvError;
 use std::time::{Duration, Instant};
-
-pub(super) fn view(c: Rect) -> Rect {
-    let [x, y, w, h] = c.0;
-    Rect([x, y + 110., w, (h - 110.).max(0.)])
-}
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(super) enum WifiHit {

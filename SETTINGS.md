@@ -12,7 +12,9 @@ Sidebar groups, in display and keyboard order:
 
 General owns configuration and links to system information. Launcher owns search, launcher geometry, material, opacity and navigation. Appearance owns the system color scheme, not individual component options.
 
-Next implementation phases include Network through NetworkManager, Bluetooth through BlueZ, power through UPower; desktop/dock and menu bar when their actual features exist; accessibility and localization with real supported capabilities. No dummy toggles or unsupported settings should be presented as working. Displays persistence and arrangement editing remain follow-up work. Focus scheduling is a separate follow-up, not a rewrite of Notifications.
+Desktop & Dock and Menu Bar controls depend on their corresponding shell components.
+Language is currently English only. Displays persistence, arrangement editing and
+Focus scheduling remain follow-up work.
 
 Mouse side buttons navigate Settings history like browser Back/Forward, using the same action as the header arrows. Both evdev SIDE/EXTRA and BACK/FORWARD are supported on button press; history does not wrap at either end. Navigation stays local to the Settings window and does not interrupt an active slider drag or modal wallpaper crop.
 
@@ -84,3 +86,56 @@ and the minimum window size. Try a wrong password, then a correct one. Confirm
 that only the successful connection appears as saved. Check reconnect,
 Auto-Join, disconnect and both cancel and confirm for profile removal.
 Use an isolated test session for the radio switch.
+
+## Bluetooth
+
+The switch and the **My Devices** and **Nearby Devices** groups follow
+[Apple’s Bluetooth settings](https://support.apple.com/guide/mac-help/blth8111/mac).
+Full Shell uses BlueZ on the system bus. On a machine with multiple adapters
+it prefers a powered controller and keeps it selected while the page is open.
+
+- The switch shows the requested state immediately. If the operation fails
+  it returns to the last confirmed state. Opening the page and toggling
+  power do not start a discovery session.
+- **Scan** starts discovery for 15 seconds. **Stop** ends this page’s own
+  session. The helper also releases the session on exit.
+- Use **Pair** on a nearby device, then **Connect** if needed. Your existing
+  Bluetooth agent handles pairing prompts. The shell never accepts a passkey
+  on your behalf. Connected devices show a charge level when BlueZ supplies it.
+- **Disconnect** leaves pairing intact. **Forget** requires a second click
+  to remove the pairing. Escape cancels the confirmation.
+
+## Network
+
+[Network services](https://support.apple.com/guide/mac-help/mchlp1102/mac)
+appear with active interfaces first. Open **Details** for the interface,
+active profile, hardware address, IPv4 and IPv6 addresses, routers and DNS
+servers that NetworkManager reports. The Wi-Fi link opens the Wi-Fi page.
+
+Choose **Connect** beside an available saved Ethernet profile to activate it.
+Disconnecting a managed Ethernet interface requires confirmation and can
+interrupt a remote session. Create or edit profiles in NetworkManager.
+The helper checks the interface and connection identity again before a change.
+
+## Battery
+
+The [Battery page](https://support.apple.com/guide/mac-help/mchlfc3b7879/mac)
+uses UPower for each system battery or UPS. It shows charge, status, time
+estimates, maximum capacity and cycle count when reported. Peripheral
+batteries are excluded. On a desktop without a system battery, Energy Mode
+remains available if the system advertises power profiles. The choices apply
+system-wide. Settings checks the active profile again after a change.
+
+Bluetooth, Network and Battery share the same background helper mechanism
+as Wi-Fi. Only the visible page owns a session. An automatic refresh leaves
+the current controls in place, and navigating away discards pending replies.
+The service can still finish a command that the user already issued.
+
+## Accessibility
+
+[Reduce Transparency](https://support.apple.com/guide/mac-help/unac089/mac)
+uses the same preference as Launcher. It affects the Settings sidebar,
+launcher and notification backgrounds.
+[Reduce Motion](https://support.apple.com/guide/mac-help/mchla3c4f1da/mac)
+uses the existing notification banner preference. These switches apply to
+Full Shell and leave other applications’ accessibility settings alone.

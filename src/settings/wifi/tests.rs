@@ -1,5 +1,5 @@
 use super::*;
-use crate::renderer::hierarchy::LayerNode;
+use crate::renderer::hierarchy::{LayerNode, Rect};
 use crate::settings::{INITIAL, MINIMUM, UI_SCALE, layout};
 
 fn fixture() -> Settings {

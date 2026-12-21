@@ -17,7 +17,7 @@ impl Preview {
                 || s.scroll_animating()
                 || s.toggles_animating()
                 || s.notification_active()
-                || s.wifi_active()
+                || s.bridge_active()
                 || s.displays_active()
                 || s.system_theme_pending()
                 || s.glass_pending()
@@ -50,7 +50,7 @@ impl Preview {
         }) {
             5_000_000
         } else if self.content.settings().is_some_and(|s| {
-            s.sound_pending() || s.wallpaper_pending() || s.wifi_needs_fallback_poll()
+            s.sound_pending() || s.wallpaper_pending() || s.bridge_needs_fallback_poll()
         }) {
             16_000_000
         } else if banner {
@@ -58,7 +58,7 @@ impl Preview {
         } else if self
             .content
             .settings()
-            .is_some_and(|s| s.notification_active() || s.displays_active() || s.wifi_active())
+            .is_some_and(|s| s.notification_active() || s.displays_active() || s.bridge_active())
         {
             250_000_000
         } else {
@@ -83,18 +83,18 @@ impl Preview {
                     tv_sec: 0,
                     tv_nsec: self.timeout_ns(),
                 };
-                let ready = if let Some(done) = self.content.settings().and_then(|s| s.wifi_ready())
-                {
-                    // A completed Wi-Fi command closes its pipe. Do not wait
-                    // for the next timer or pointer event to show the result.
-                    let mut fds = [wayland, PollFd::new(done, PollFlags::IN)];
-                    crate::wayland_io::wait(&mut fds, &timeout);
-                    fds[0].revents()
-                } else {
-                    let mut fds = [wayland];
-                    crate::wayland_io::wait(&mut fds, &timeout);
-                    fds[0].revents()
-                };
+                let ready =
+                    if let Some(done) = self.content.settings().and_then(|s| s.bridge_ready()) {
+                        // A completed settings command closes its pipe. Do not wait
+                        // for the next timer or pointer event to show the result.
+                        let mut fds = [wayland, PollFd::new(done, PollFlags::IN)];
+                        crate::wayland_io::wait(&mut fds, &timeout);
+                        fds[0].revents()
+                    } else {
+                        let mut fds = [wayland];
+                        crate::wayland_io::wait(&mut fds, &timeout);
+                        fds[0].revents()
+                    };
                 crate::wayland_io::read(guard, ready)
                     .unwrap_or_else(|e| crate::diagnostics::wayland_failure("read", e));
             }

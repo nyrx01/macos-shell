@@ -1,7 +1,9 @@
 //! Window state, categories and shared geometry. Page modules own their controls and content.
 
 mod appearance;
+mod bridge;
 mod controls;
+mod devices;
 mod displays;
 mod general;
 mod input;
@@ -180,6 +182,7 @@ enum Hit {
     NotificationClear,
     NotificationTest,
     Wifi(wifi::WifiHit),
+    Device(devices::DeviceHit),
     DisplaySelect(usize),
     DisplayPicker(usize),
     DisplayItem(usize),
@@ -207,6 +210,7 @@ pub struct Settings {
     glass_status: Option<String>,
     theme_motion: Option<crate::animation::Track>,
     wifi: wifi::Wifi,
+    devices: devices::Devices,
     displays: crate::displays::Displays,
     display_scroll: f32,
     display_menu: Option<usize>,
@@ -274,6 +278,7 @@ impl Settings {
             glass_status: None,
             theme_motion: None,
             wifi: Default::default(),
+            devices: Default::default(),
             displays: Default::default(),
             display_scroll: 0.0,
             display_menu: None,

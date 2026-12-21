@@ -350,6 +350,7 @@ fn control_shadow(rect: Rect, radius: f32) -> LayerNode {
 impl Settings {
     pub fn toggles_animating(&self) -> bool {
         self.wifi_animating()
+            || self.devices.animating()
             || self
                 .toggle_visual
                 .as_ref()
@@ -545,4 +546,9 @@ pub(super) fn add_button(
         if enabled { FG } else { disabled },
         2,
     ));
+}
+
+pub(super) fn device_view(c: Rect) -> Rect {
+    let [x, y, w, h] = c.0;
+    Rect([x, y + 110., w, (h - 110.).max(0.)])
 }

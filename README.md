@@ -103,9 +103,11 @@ in All or Apps mode and press Enter to open the native settings window.
 It can also be started with `~/.local/bin/hks-shell --settings`.
 Close it using the compositor's usual close-window shortcut.
 
-In development builds, [Wi-Fi settings](SETTINGS.md#wi-fi) can manage networks
-through NetworkManager. This optional integration needs Python 3, PyGObject and
-libnm introspection. Launcher-only has no Wi-Fi dependency.
+Development builds of Full Shell include [Wi-Fi](SETTINGS.md#wi-fi), [Bluetooth](SETTINGS.md#bluetooth),
+[Network](SETTINGS.md#network), [Battery](SETTINGS.md#battery) and
+[Accessibility](SETTINGS.md#accessibility) settings. Device controls use the
+[optional system services](INSTALL.md#device-settings-services) available in your session.
+Launcher-only has no dependency on these services.
 
 | Input | Action |
 | --- | --- |
