@@ -12,7 +12,9 @@ Appearance presents fixed light and dark miniature previews. Both use the same s
 
 Settings requests native compositor backdrop blur exclusively beneath the translucent sidebar via ext-background-effect-v1. The rounded blur region follows the sidebar on resize; the right pane and foreground controls stay opaque. Compositors without the protocol retain transparency without blur.
 
-The Settings window interpolates its light/dark palette over 200 ms with ease-in-out, including foreground and background colors, outlines and monochrome symbols (bounded SVG cache). Window opacity, sidebar blur, geometry, and preview artwork remain unchanged. Other applications follow their own theme transition behavior; the launcher and new banners use the saved theme, not this Settings animation.
+Settings eases between Light and Dark over 200 ms. Colors, outlines, monochrome symbols and the preview selection rings change together. The preview artwork, window geometry and compositor blur region stay fixed. Reduce Transparency uses the same timing for the switch, sidebar backing and Launcher opacity slider. Switching back mid-transition starts from the current appearance, even if the desktop preference is still being written.
+
+An open launcher interpolates its palette and material on live reload. A newly opened launcher or notification banner starts with the saved appearance. Other applications control their own theme transitions.
 
 The sidebar Search and the shared Back/Forward capsule use an opt-in analytic glass material: translucent neutral tint, directional rim reflections, soft bevel lighting, and the existing compact control shadow. Focus keeps the accent ring. This material interpolates with the 200 ms theme transition. It does not sample or refract the desktop; the existing native sidebar backdrop blur remains independent and the right pane stays opaque. No other settings controls or launcher geometry are changed.
 

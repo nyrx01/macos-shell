@@ -73,11 +73,11 @@ impl Settings {
         self.peak_until = None;
         self.drag_device = None;
         self.drag_sent = None;
-        self.toggle_visual = None;
         self.sound_tick = None;
         self.hover = None;
         self.status = None;
         self.config = crate::config::Config::load();
+        self.reset_page_toggles();
     }
     pub(super) fn select(&mut self, page: Page) {
         if page == self.page {

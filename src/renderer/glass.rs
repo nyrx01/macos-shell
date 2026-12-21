@@ -42,6 +42,36 @@ pub struct GlassParams {
     pub corner_smoothing_small: f32,
 }
 
+impl GlassParams {
+    /// Only blend appearance. Panel geometry has its own independent track.
+    pub(crate) fn mix_appearance(self, target: Self, phase: f32) -> Self {
+        let mix = |a: f32, b: f32| a + (b - a) * phase;
+        let rgb = |a: [f32; 3], b: [f32; 3]| std::array::from_fn(|i| mix(a[i], b[i]));
+        let color = |a: [u8; 3], b: [u8; 3]| {
+            std::array::from_fn(|i| mix(a[i] as f32, b[i] as f32).round() as u8)
+        };
+        let (a, b) = (self.palette, target.palette);
+        Self {
+            palette: Palette {
+                foreground: color(a.foreground, b.foreground),
+                secondary: color(a.secondary, b.secondary),
+                symbol: color(a.symbol, b.symbol),
+                accent: color(a.accent, b.accent),
+                on_accent: color(a.on_accent, b.on_accent),
+                icon_tile: color(a.icon_tile, b.icon_tile),
+                icon_tile_shadow: mix(a.icon_tile_shadow, b.icon_tile_shadow),
+            },
+            base_alpha: mix(self.base_alpha, target.base_alpha),
+            highlight_strength: mix(self.highlight_strength, target.highlight_strength),
+            tint_rgb: rgb(self.tint_rgb, target.tint_rgb),
+            outline_rgb: rgb(self.outline_rgb, target.outline_rgb),
+            outline_opacity: mix(self.outline_opacity, target.outline_opacity),
+            shadow_opacity: mix(self.shadow_opacity, target.shadow_opacity),
+            ..target
+        }
+    }
+}
+
 impl Default for GlassParams {
     fn default() -> Self {
         // Glass Launcher spec material.

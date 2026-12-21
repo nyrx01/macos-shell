@@ -25,19 +25,26 @@ impl Renderer {
     pub fn set_glass_params(&mut self, params: GlassParams) {
         let from = [self.params.corner_transition, self.params.radius];
         let target = [params.corner_transition, params.radius];
-        let placeholder = self.text_color == Palette::color(self.params.palette.symbol, 255);
+        let old_palette = self.params.palette;
         self.params = params;
-        self.text_color = Palette::color(
-            if placeholder {
-                params.palette.symbol
-            } else {
-                params.palette.foreground
-            },
-            255,
-        );
-        self.glyphs_dirty = true;
-        self.rebuild_mode_glyphs();
-        if self.continuous
+        if old_palette != params.palette {
+            let placeholder = self.text_color == Palette::color(old_palette.symbol, 255);
+            self.text_color = Palette::color(
+                if placeholder {
+                    params.palette.symbol
+                } else {
+                    params.palette.foreground
+                },
+                255,
+            );
+            self.glyphs_dirty = true;
+            self.rebuild_mode_glyphs();
+        }
+        // Color-only frames must not restart a simultaneous geometry change.
+        if self.geometry_tween.is_some_and(|(_, _, to)| to == target) {
+            self.params.corner_transition = from[0];
+            self.params.radius = from[1];
+        } else if self.continuous
             && from != target
             && target.iter().all(|v| v.is_finite())
             && from.iter().all(|v| v.is_finite())
@@ -47,7 +54,9 @@ impl Renderer {
             self.geometry_tween = Some((std::time::Instant::now(), from, target));
         } else {
             self.geometry_tween = None;
-            self.rebuild_panel_curve();
+            if from != target {
+                self.rebuild_panel_curve();
+            }
         }
         self.write_uniforms();
     }

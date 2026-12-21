@@ -216,7 +216,6 @@ impl Settings {
             hit(size, self.page, p, self.sidebar_scroll, &self.query)
         };
         hit.filter(|h| match h {
-            Hit::ThemeChoice(_) => self.system_theme_job.is_none(),
             Hit::GlassMaterial(_) => !self.glass_pending(),
             Hit::Back => self.can_back(),
             Hit::Forward => self.can_forward(),

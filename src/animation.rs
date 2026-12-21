@@ -1,4 +1,6 @@
 //! Deterministic sampling in normalized time, independent of frame rate.
+pub(crate) const APPEARANCE_DURATION: std::time::Duration = std::time::Duration::from_millis(200);
+
 pub fn smoothstep(a: f32, b: f32, x: f32) -> f32 {
     let t = ((x - a) / (b - a)).clamp(0.0, 1.0);
     t * t * (3.0 - 2.0 * t)

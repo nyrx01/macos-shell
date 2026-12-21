@@ -120,6 +120,27 @@ pub(super) fn add_group_rows(
 pub(super) fn add_toggle(root: &mut LayerNode, rect: Rect, on: bool, hover: bool) {
     add_toggle_progress(root, rect, if on { 1.0 } else { 0.0 }, hover);
 }
+// Keep both semantic colors intact until the theme pass. Feeding a mixed
+// grey/blue into dark_fill would make it jump between color categories.
+fn fading_fill(mut panel: Panel, target: [f32; 4], phase: f32) -> LayerNode {
+    let mut node = LayerNode::default();
+    if phase >= 1.0 {
+        panel.fill = target;
+    } else if phase > 0.0 {
+        node.children.push(LayerNode {
+            panel: Some(Panel {
+                fill: target,
+                opacity: phase,
+                outline_width: 0.0,
+                ..panel
+            }),
+            ..Default::default()
+        });
+    }
+    node.panel = Some(panel);
+    node
+}
+
 pub(super) fn add_toggle_progress(root: &mut LayerNode, rect: Rect, t: f32, hover: bool) {
     let [x, y, w, h] = rect.0;
     let t = t.clamp(0.0, 1.0);
@@ -139,15 +160,11 @@ pub(super) fn add_toggle_progress(root: &mut LayerNode, rect: Rect, t: f32, hove
     } else {
         ACCENT
     };
-    let fill = std::array::from_fn(|i| off[i] + (on[i] - off[i]) * t);
-    let mut track = plate(Rect([tx, ty, tw, th]), th * 0.5, fill);
+    let mut track = plate(Rect([tx, ty, tw, th]), th * 0.5, off);
     track.transition = 0.0;
     track.outline = [0.0, 0.0, 0.0, 0.04];
     track.outline_width = 0.6;
-    root.children.push(LayerNode {
-        panel: Some(track),
-        ..Default::default()
-    });
+    root.children.push(fading_fill(track, on, t));
     let kh = th - 4.0;
     let kw = kh + 6.0;
     let kx = tx + 2.0 + (tw - kw - 4.0) * t;
@@ -189,6 +206,9 @@ pub(super) fn slider_rect(row: Rect) -> Rect {
 }
 
 pub(super) fn add_slider(root: &mut LayerNode, r: Rect, v: f32, enabled: bool) {
+    add_slider_progress(root, r, v, if enabled { 1.0 } else { 0.0 });
+}
+pub(super) fn add_slider_progress(root: &mut LayerNode, r: Rect, v: f32, enabled: f32) {
     let [x, y, w, h] = r.0;
     let v = v.clamp(0.0, 1.0);
     let mid = y + h * 0.5;
@@ -198,27 +218,21 @@ pub(super) fn add_slider(root: &mut LayerNode, r: Rect, v: f32, enabled: bool) {
         ..Default::default()
     });
     if v > 0.0 {
-        root.children.push(LayerNode {
-            panel: Some(plate(
-                Rect([x, mid - 2.0, (w * v).max(0.1), 4.0]),
-                2.0,
-                if enabled { ACCENT } else { track },
-            )),
-            ..Default::default()
-        });
+        root.children.push(fading_fill(
+            plate(Rect([x, mid - 2.0, (w * v).max(0.1), 4.0]), 2.0, track),
+            ACCENT,
+            enabled,
+        ));
     }
-    root.children.push(LayerNode {
-        panel: Some(plate(
+    root.children.push(fading_fill(
+        plate(
             Rect([x + w * v - 7.0, mid - 7.0, 14.0, 14.0]),
             7.0,
-            if enabled {
-                crate::renderer::theme::CONTROL_THUMB
-            } else {
-                [0.87, 0.87, 0.88, 1.0]
-            },
-        )),
-        ..Default::default()
-    });
+            [0.87, 0.87, 0.88, 1.0],
+        ),
+        crate::renderer::theme::CONTROL_THUMB,
+        enabled,
+    ));
 }
 
 pub(super) const DROPDOWN_ROW: f32 = 24.0;
@@ -369,7 +383,22 @@ fn control_shadow(rect: Rect, radius: f32) -> LayerNode {
 // Clip the common capsule silhouette to one half. The internal boundary
 // is straight, not the rounded end of a separate button.
 
+// Shared across the Accessibility and Launcher pages and the sidebar backing.
+const TRANSPARENCY: usize = 3;
+
 impl Settings {
+    pub(super) fn transparency_phase(&self) -> f32 {
+        self.toggle_progress(TRANSPARENCY, self.config.glass.reduce_transparency)
+    }
+
+    pub fn appearance_animating(&self) -> bool {
+        self.theme_motion.is_some()
+            || self
+                .toggle_visual
+                .as_ref()
+                .is_some_and(|v| v[TRANSPARENCY].active())
+    }
+
     pub fn toggles_animating(&self) -> bool {
         self.wifi_animating()
             || self.devices.animating()
@@ -378,9 +407,9 @@ impl Settings {
                 .as_ref()
                 .is_some_and(|v| v.iter().any(|x| x.active()))
     }
-    pub fn poll_toggles(&mut self) -> bool {
+    fn toggle_targets(&self) -> [bool; 10] {
         let prefs = &self.config.notifications;
-        let targets = [
+        [
             self.audio.as_ref().is_some_and(|a| a.muted(false)),
             self.audio.as_ref().is_some_and(|a| a.muted(true)),
             self.config.sound.interface_sounds,
@@ -391,14 +420,34 @@ impl Settings {
             prefs.history,
             prefs.previews,
             prefs.reduce_motion,
-        ];
+        ]
+    }
+    pub(super) fn reset_page_toggles(&mut self) {
+        if let Some(visual) = self.toggle_visual.take()
+            && visual[TRANSPARENCY].active()
+        {
+            let mut next = self
+                .toggle_targets()
+                .map(crate::animation::ToggleMotion::new);
+            next[TRANSPARENCY] = visual[TRANSPARENCY];
+            self.toggle_visual = Some(next);
+        }
+    }
+    pub fn poll_toggles(&mut self) -> bool {
+        self.poll_toggles_at(std::time::Instant::now())
+    }
+    pub(super) fn poll_toggles_at(&mut self, now: std::time::Instant) -> bool {
+        let targets = self.toggle_targets();
         let visual = self
             .toggle_visual
             .get_or_insert_with(|| targets.map(crate::animation::ToggleMotion::new));
-        let now = std::time::Instant::now();
         let mut changed = false;
-        for (v, on) in visual.iter_mut().zip(targets) {
-            changed |= v.update(on, now);
+        for (i, (v, on)) in visual.iter_mut().zip(targets).enumerate() {
+            changed |= if i == TRANSPARENCY {
+                v.update_with_duration(on, now, crate::animation::APPEARANCE_DURATION)
+            } else {
+                v.update(on, now)
+            };
         }
         changed
     }

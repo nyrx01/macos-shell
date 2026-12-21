@@ -206,7 +206,7 @@ pub struct Settings {
     sidebar_drag: Option<f32>, // offset from thumb top in design pixels
     scroll_motion: [crate::animation::SmoothScroll; 7],
     launcher_scroll: f32,
-    system_theme_job: Option<std::sync::mpsc::Receiver<Result<(), String>>>,
+    system_theme_job: Option<appearance::SystemThemeJob>,
     system_theme_status: Option<String>,
     glass_job: Option<std::thread::JoinHandle<String>>,
     glass_status: Option<String>,

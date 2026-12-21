@@ -69,18 +69,22 @@ impl App {
         }
     }
 
-    pub(super) fn geometry_animating(&self) -> bool {
-        self.ui
-            .as_ref()
-            .and_then(|u| u.renderer.as_ref())
-            .is_some_and(|r| r.geometry_animating())
+    pub(super) fn material_animating(&self) -> bool {
+        self.config.appearance.is_some()
+            || self
+                .ui
+                .as_ref()
+                .and_then(|u| u.renderer.as_ref())
+                .is_some_and(|r| r.geometry_animating())
     }
 
-    fn tick_geometry(&mut self) {
-        if let Some(r) = self.ui.as_mut().and_then(|u| u.renderer.as_mut())
-            && r.tick_geometry()
-        {
-            self.dirty = true;
+    fn tick_material(&mut self) {
+        if let Some(r) = self.ui.as_mut().and_then(|u| u.renderer.as_mut()) {
+            self.dirty |= r.tick_geometry();
+            if self.config.appearance.is_some() {
+                r.set_glass_params(self.config.sample_appearance(Instant::now()));
+                self.dirty = true;
+            }
         }
     }
 
@@ -124,7 +128,7 @@ impl App {
         self.tick_panel();
         self.tick_reveal();
         self.tick_intro();
-        self.tick_geometry();
+        self.tick_material();
     }
 
     fn needs_animation_frames(&self) -> bool {
@@ -137,7 +141,7 @@ impl App {
                     || self.panel_animating()
                     || self.reveal_animating()
                     || self.ui_intro_animating()
-                    || self.geometry_animating()
+                    || self.material_animating()
                     || self.scope_icon_animating()))
     }
 

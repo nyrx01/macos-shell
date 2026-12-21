@@ -21,7 +21,7 @@ impl Preview {
                 || s.displays_active()
                 || s.system_theme_pending()
                 || s.glass_pending()
-                || s.theme_animating()
+                || s.appearance_animating()
         });
         let poll_window = self.dirty || settings_active || banner;
         #[cfg(feature = "lab")]
@@ -38,7 +38,14 @@ impl Preview {
         } else {
             idle_poll_ns
         };
-        if self.dirty {
+        // FIFO already paces the Settings surface. An extra sleep after each
+        // present can skip a refresh on high refresh rate displays.
+        if self.dirty
+            || self
+                .content
+                .settings()
+                .is_some_and(|s| s.appearance_animating())
+        {
             if banner { 2_000_000 } else { 0 }
         } else if self.content.settings().is_some_and(|s| {
             s.sound_animating()
@@ -46,7 +53,6 @@ impl Preview {
                 || s.toggles_animating()
                 || s.notification_animating()
                 || s.displays_animating()
-                || s.theme_animating()
         }) {
             5_000_000
         } else if self.content.settings().is_some_and(|s| {

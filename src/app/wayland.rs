@@ -90,7 +90,7 @@ impl Dispatch<wayland_client::protocol::wl_callback::WlCallback, ()> for App {
                 || state.panel_animating()
                 || state.reveal_animating()
                 || state.ui_intro_animating()
-                || state.geometry_animating()
+                || state.material_animating()
                 || state.scope_icon_animating();
             if let Some(ui) = state.ui.as_mut()
                 && ui.frame_callback.as_ref() == Some(proxy)

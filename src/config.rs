@@ -267,6 +267,13 @@ impl Config {
             .min(100)
     }
     pub fn glass_params(&self) -> GlassParams {
+        self.glass_params_with_reduction(if self.glass.reduce_transparency {
+            1.0
+        } else {
+            0.0
+        })
+    }
+    pub(crate) fn glass_params_with_reduction(&self, reduction: f32) -> GlassParams {
         let mut params = self.theme.apply(GlassParams {
             palette: Palette::LIGHT,
             radius: CORNER_RADIUS,
@@ -309,10 +316,8 @@ impl Config {
         if let Some(value) = self.glass.launcher_opacity {
             params.base_alpha = value.clamp(35, 100) as f32 / 100.0;
         }
-        if self.glass.reduce_transparency {
-            params.base_alpha = 1.0;
-            params.highlight_strength = 0.0;
-        }
+        params.base_alpha += (1.0 - params.base_alpha) * reduction;
+        params.highlight_strength *= 1.0 - reduction;
         params
     }
 }

@@ -1,8 +1,8 @@
 //! Launcher position, transparency and scrollable control layout.
 
 use super::controls::{
-    add_group, add_slider, add_toggle_progress, group_row, label, plate, right_label, row_label,
-    slider_rect, toggle_rect,
+    add_group, add_slider_progress, add_toggle_progress, group_row, label, plate, right_label,
+    row_label, slider_rect, toggle_rect,
 };
 use super::{
     FG, Hit, MUTED, ROW_H, SECONDARY, Settings, contains, group_rect, padded_scroll_limit,
@@ -77,9 +77,11 @@ impl Settings {
     }
 
     pub(super) fn toggle_transparency(&mut self) {
+        self.poll_toggles();
         match crate::config::toggle_reduce_transparency() {
             Ok(()) => {
                 self.config = crate::config::Config::load();
+                self.poll_toggles();
                 self.status = Some("Saved. Applies to the launcher.".into());
             }
             Err(err) => self.status = Some(format!("Could not save: {err}")),
@@ -150,12 +152,13 @@ impl Settings {
                 if enabled { FG } else { MUTED },
             ));
         }
-        let p = self.config.glass_params();
+        let reduction = self.transparency_phase();
+        let p = self.config.glass_params_with_reduction(reduction);
         let radius = format!("{:.0} px", p.radius);
         let reduced = self.config.glass.reduce_transparency;
         let opacity = self
             .launcher_opacity_drag
-            .unwrap_or((p.base_alpha * 100.0).round() as u32);
+            .map_or(p.base_alpha * 100.0, |percent| percent as f32);
         add_group(
             &mut body,
             c,
@@ -173,16 +176,16 @@ impl Settings {
             false,
         );
         let slider = launcher_opacity_rect(c);
-        add_slider(
+        add_slider_progress(
             &mut body,
             slider,
-            (opacity.saturating_sub(35) as f32 / 65.0).clamp(0.0, 1.0),
-            !reduced,
+            ((opacity - 35.0) / 65.0).clamp(0.0, 1.0),
+            1.0 - reduction,
         );
         let [x, y, w, h] = slider.0;
         body.children.push(row_label(
             [x + w + 5.0, y, 52.0, h],
-            &format!("{opacity}%"),
+            &format!("{opacity:.0}%"),
             11.0,
             SECONDARY,
             3,
@@ -190,7 +193,7 @@ impl Settings {
         add_toggle_progress(
             &mut body,
             toggle_rect(transparency_row(c)),
-            self.toggle_progress(3, reduced),
+            reduction,
             self.hover == Some(Hit::ReduceTransparency),
         );
         add_group(

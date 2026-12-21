@@ -172,6 +172,14 @@ impl ToggleMotion {
         self.track.is_some()
     }
     pub fn update(&mut self, on: bool, now: std::time::Instant) -> bool {
+        self.update_with_duration(on, now, std::time::Duration::from_millis(140))
+    }
+    pub fn update_with_duration(
+        &mut self,
+        on: bool,
+        now: std::time::Instant,
+        duration: std::time::Duration,
+    ) -> bool {
         let mut changed = false;
         if let Some(track) = self.track {
             let (value, done) = track.sample(now);
@@ -188,7 +196,7 @@ impl ToggleMotion {
                 self.value,
                 to,
                 now,
-                std::time::Duration::from_secs_f32(0.14 * (to - self.value).abs().max(0.2)),
+                duration.mul_f32((to - self.value).abs().max(0.2)),
             ));
             changed = true;
         }

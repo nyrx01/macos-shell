@@ -233,6 +233,7 @@ impl App {
         self.transition.intro_active = false;
         self.transition.intro_armed = false;
         self.dirty = false;
+        self.config.appearance = None;
         if let Some(mut ui) = self.ui.take() {
             if crate::gpu_persistence_enabled()
                 && let Some(mut renderer) = ui.renderer.take()

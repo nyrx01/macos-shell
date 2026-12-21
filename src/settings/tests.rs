@@ -690,3 +690,61 @@ fn pending_glass_blocks_only_material_buttons_and_keeps_page_status_local() {
         Some(Hit::GlassMaterial(true))
     );
 }
+
+#[test]
+fn transparency_follows_the_switch_across_pages_and_reverses_without_a_jump() {
+    use crate::animation::APPEARANCE_DURATION as duration;
+    use crate::renderer::theme::Theme;
+    let start = std::time::Instant::now();
+    for (liquid, base) in [(false, SIDEBAR_OPACITY), (true, 0.76)] {
+        let mut s = fixture();
+        s.page = Page::Accessibility;
+        s.config.theme = Theme::Dark;
+        s.config.glass.liquid_glass_enabled = liquid;
+        s.config.glass.launcher_opacity = Some(60);
+        let alpha = |s: &Settings| {
+            let root = s.scene(INITIAL);
+            assert_eq!(root.children[0].panel.unwrap().fill[3], 1.0);
+            assert_eq!(root.children[2].transform.opacity, 1.0);
+            root.children[2].panel.unwrap().fill[3]
+        };
+        s.poll_toggles_at(start);
+        s.config.glass.reduce_transparency = true;
+        assert!(s.poll_toggles_at(start));
+        assert_eq!(alpha(&s), base);
+        let mid = start + duration / 2;
+        s.poll_toggles_at(mid);
+        assert!(s.appearance_animating());
+        let halfway = alpha(&s);
+        assert!((halfway - (base + 1.0) / 2.0).abs() < 1e-6);
+        s.page = Page::Launcher;
+        s.reset_page_toggles();
+        assert_eq!(alpha(&s), halfway);
+        let p = s.config.glass_params_with_reduction(s.transparency_phase());
+        assert!((p.base_alpha - 0.8).abs() < 1e-6);
+        s.config.glass.reduce_transparency = false;
+        s.poll_toggles_at(mid);
+        assert_eq!(alpha(&s), halfway);
+        s.poll_toggles_at(start + duration);
+        assert_eq!(alpha(&s), base);
+        assert!(!s.appearance_animating());
+        s.config.glass.reduce_transparency = true;
+        s.poll_toggles_at(start + duration);
+        s.poll_toggles_at(start + duration * 2);
+        assert_eq!(alpha(&s), 1.0);
+        assert!(!s.appearance_animating());
+        assert_eq!(s.config.glass.launcher_opacity, Some(60));
+    }
+}
+
+#[test]
+fn dark_switch_keeps_its_neutral_track_under_the_fading_accent() {
+    let mut node = LayerNode::default();
+    super::controls::add_toggle_progress(&mut node, Rect([0., 0., 38., 22.]), 0.5, false);
+    crate::renderer::theme::settings_scene_palette(&mut node, 1.0);
+    let track = &node.children[0];
+    assert_eq!(track.panel.unwrap().fill, [0.28, 0.28, 0.31, 1.0]);
+    let overlay = track.children[0].panel.unwrap();
+    assert_eq!(overlay.fill, ACCENT);
+    assert_eq!(overlay.opacity, 0.5);
+}

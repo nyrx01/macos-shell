@@ -151,25 +151,18 @@ impl Settings {
         for child in &mut root.children {
             child.transform.scale = UI_SCALE;
         }
-        let dark = self.config.theme.is_dark();
         crate::renderer::theme::settings_scene_palette(&mut root, phase);
         // Set only the sidebar backing alpha after palette conversion.
         // Keep sidebar labels, icons, controls and right pane fully opaque.
         if let Some(bg) = root.children[2].panel.as_mut() {
-            bg.fill[3] = if self.config.glass.reduce_transparency {
-                1.0
-            } else if self.config.glass.liquid_glass_enabled {
-                0.76
-            } else {
-                SIDEBAR_OPACITY
-            };
+            let base = if liquid { 0.76 } else { SIDEBAR_OPACITY };
+            bg.fill[3] = base + (1.0 - base) * self.transparency_phase();
         }
         if self.page == Page::Appearance && self.wallpaper.editor.is_none() {
             for preview_dark in [false, true] {
                 let mut preview = theme_preview(
                     l.content,
                     preview_dark,
-                    dark == preview_dark,
                     self.hover == Some(Hit::ThemeChoice(preview_dark)),
                     phase,
                 );

@@ -230,6 +230,8 @@ impl App {
             },
             config: LiveConfig {
                 glass_params: config.glass_params(),
+                reduced: config.glass.reduce_transparency,
+                appearance: None,
                 surface_width: config.launcher_width(),
                 vertical_anchor: config.vertical_anchor(),
                 path: config_path.clone(),
@@ -266,7 +268,10 @@ impl App {
     fn reload_config_now(&mut self) -> Config {
         self.config.stamp = self.config.path.as_deref().and_then(config_stamp);
         let config = Config::load();
-        self.config.glass_params = config.glass_params();
+        let visible = self.ui.as_ref().is_some_and(|ui| ui.renderer.is_some());
+        let glass_params = self
+            .config
+            .update_appearance(&config, visible, Instant::now());
         self.config.surface_width = config.launcher_width();
         let last_anchor = self.config.vertical_anchor;
         self.config.vertical_anchor = config.vertical_anchor();
@@ -285,7 +290,6 @@ impl App {
             );
         }
 
-        let glass_params = self.config.glass_params;
         if let Some(ui) = self.ui.as_mut()
             && let Some(renderer) = ui.renderer.as_mut()
         {

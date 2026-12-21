@@ -213,7 +213,7 @@ impl App {
             || self.panel_animating()
             || self.reveal_animating()
             || self.ui_intro_animating()
-            || self.geometry_animating()
+            || self.material_animating()
             || self.scope_icon_animating();
         let unlock_tab = self.modes.tab_input_locked
             && !self.mode_animating()

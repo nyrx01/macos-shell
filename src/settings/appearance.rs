@@ -104,13 +104,7 @@ pub(super) fn theme_choice_rect(c: Rect, dark: bool) -> Rect {
 }
 // These previews are illustrative artwork, not a second live theme renderer.
 // They are deliberately painted after the settings palette conversion.
-pub(super) fn theme_preview(
-    c: Rect,
-    dark: bool,
-    selected: bool,
-    hover: bool,
-    theme_phase: f32,
-) -> LayerNode {
+pub(super) fn theme_preview(c: Rect, dark: bool, hover: bool, theme_phase: f32) -> LayerNode {
     let r = theme_choice_rect(c, dark);
     let [x, y, w, h] = r.0;
     let mut node = LayerNode::default();
@@ -118,14 +112,14 @@ pub(super) fn theme_preview(
     let [px, py, pw, ph] = preview.0;
     let mut border = plate(Rect([x, y, w, h - 23.0]), 9.0, [0.0; 4]);
     border.transition = 0.0;
-    border.outline = if selected {
-        ACCENT
-    } else if hover {
+    let selected = if dark { theme_phase } else { 1.0 - theme_phase };
+    let idle = if hover {
         crate::renderer::theme::mix_rgba([0.0, 0.0, 0.0, 0.18], [0.8, 0.8, 0.85, 0.28], theme_phase)
     } else {
-        [0.0; 4]
+        [ACCENT[0], ACCENT[1], ACCENT[2], 0.0]
     };
-    border.outline_width = if selected { 2.0 } else { 1.0 };
+    border.outline = crate::renderer::theme::mix_rgba(idle, ACCENT, selected);
+    border.outline_width = 1.0 + selected;
     node.children.push(LayerNode {
         panel: Some(border),
         ..Default::default()
@@ -247,9 +241,6 @@ impl Settings {
     pub fn system_theme_pending(&self) -> bool {
         self.system_theme_job.is_some()
     }
-    pub fn theme_animating(&self) -> bool {
-        self.theme_motion.is_some()
-    }
     pub(super) fn theme_phase(&self, now: std::time::Instant) -> f32 {
         self.theme_motion.map_or(
             if self.config.theme.is_dark() {
@@ -271,7 +262,7 @@ impl Settings {
         }
     }
     pub(super) fn set_system_theme(&mut self, dark: bool) {
-        if self.system_theme_pending() {
+        if self.system_theme_pending() && self.config.theme.is_dark() == dark {
             return;
         }
         let theme = if dark {
@@ -279,12 +270,26 @@ impl Settings {
         } else {
             crate::renderer::theme::Theme::Light
         };
-        let from = self.theme_phase(std::time::Instant::now());
         if let Err(e) = crate::config::set_theme(theme) {
             self.system_theme_status = Some(format!("Could not save shell theme: {e}"));
             return;
         }
-        self.config = crate::config::Config::load();
+        let config = crate::config::Config::load();
+        self.transition_theme(config, std::time::Instant::now());
+        self.system_theme_status = Some("Applying system appearance…".into());
+        self.request_system_theme(dark);
+    }
+    pub(super) fn transition_theme(
+        &mut self,
+        config: crate::config::Config,
+        now: std::time::Instant,
+    ) {
+        let from = self.theme_phase(now);
+        let changed = self.config.theme != config.theme;
+        self.config = config;
+        if !changed {
+            return;
+        }
         let to = if self.config.theme.is_dark() {
             1.0
         } else {
@@ -294,29 +299,44 @@ impl Settings {
             Some(crate::animation::Track::new(
                 from,
                 to,
-                std::time::Instant::now(),
-                std::time::Duration::from_millis(200),
+                now,
+                crate::animation::APPEARANCE_DURATION.mul_f32((to - from).abs().max(0.2)),
             ))
         } else {
             None
         };
-        self.system_theme_status = Some("Applying system appearance…".into());
+    }
+    fn request_system_theme(&mut self, dark: bool) {
+        // Serialize desktop writes, but let the shell retarget immediately.
+        if let Some(job) = &mut self.system_theme_job {
+            job.latest = dark;
+            return;
+        }
         let (tx, rx) = std::sync::mpsc::channel();
-        self.system_theme_job = Some(rx);
+        self.system_theme_job = Some(SystemThemeJob {
+            dark,
+            latest: dark,
+            rx,
+        });
         std::thread::spawn(move || {
             let _ = tx.send(apply_desktop_color_scheme(dark));
         });
     }
     pub fn poll_system_theme(&mut self) -> bool {
-        let Some(rx) = self.system_theme_job.as_ref() else {
+        let Some(job) = self.system_theme_job.as_ref() else {
             return false;
         };
-        let result = match rx.try_recv() {
+        let result = match job.rx.try_recv() {
             Ok(result) => result,
             Err(std::sync::mpsc::TryRecvError::Empty) => return false,
             Err(std::sync::mpsc::TryRecvError::Disconnected) => Err("Theme helper stopped".into()),
         };
+        let next = (job.latest != job.dark).then_some(job.latest);
         self.system_theme_job = None;
+        if let Some(dark) = next {
+            self.request_system_theme(dark);
+            return true;
+        }
         self.system_theme_status = Some(match result {
             Ok(()) => "System color scheme updated. Compatible apps follow it.".into(),
             Err(e) => format!("Shell theme saved; system change failed: {e}"),
@@ -324,6 +344,12 @@ impl Settings {
         true
     }
 }
+pub(super) struct SystemThemeJob {
+    dark: bool,
+    latest: bool,
+    rx: std::sync::mpsc::Receiver<Result<(), String>>,
+}
+
 // The GTK Settings portal publishes this GNOME interface preference to
 // sandboxed and native applications. Do not overwrite custom GTK/Qt themes
 // or modify compositor configuration as a side effect of a color preference.
@@ -560,6 +586,55 @@ impl Settings {
 #[cfg(test)]
 mod desktop_theme_tests {
     use super::*;
+    #[test]
+    fn preview_rings_follow_the_palette_even_when_the_desktop_write_is_pending() {
+        use super::super::{Hit, INITIAL, Page, UI_SCALE, layout};
+        use crate::animation::APPEARANCE_DURATION as duration;
+        use crate::config::Config;
+        use crate::renderer::theme::Theme;
+
+        let mut s = Settings::new("test".into(), Config::default());
+        s.page = Page::Appearance;
+        let c = layout(INITIAL).unwrap().content;
+        let start = std::time::Instant::now();
+        s.transition_theme(
+            Config {
+                theme: Theme::Dark,
+                ..Default::default()
+            },
+            start,
+        );
+        let mid = start + duration / 2;
+        assert_eq!(s.theme_phase(start), 0.0);
+        assert_eq!(s.theme_phase(mid), 0.5);
+        assert_eq!(s.theme_phase(start + duration), 1.0);
+        let (tx, rx) = std::sync::mpsc::channel();
+        s.system_theme_job = Some(SystemThemeJob {
+            dark: true,
+            latest: true,
+            rx,
+        });
+        for dark in [false, true] {
+            let preview = theme_preview(c, dark, false, s.theme_phase(mid));
+            let ring = preview.children[0].panel.unwrap();
+            assert_eq!(ring.outline_width, 1.5);
+            assert_eq!(ring.outline[3], ACCENT[3] * 0.5);
+            let [x, y, w, h] = theme_choice_rect(c, dark).0;
+            let center = [x + w * 0.5, y + h * 0.5].map(|v| (v * UI_SCALE) as f64);
+            assert_eq!(s.active_hit(INITIAL, center), Some(Hit::ThemeChoice(dark)));
+        }
+        s.transition_theme(Config::default(), mid);
+        s.request_system_theme(false);
+        assert!(!s.system_theme_job.as_ref().unwrap().latest);
+        assert_eq!(s.theme_phase(mid), 0.5);
+        assert_eq!(s.theme_phase(mid + duration), 0.0);
+        // Returning to the in-flight choice coalesces the pending write.
+        s.request_system_theme(true);
+        tx.send(Ok(())).unwrap();
+        assert!(s.poll_system_theme());
+        assert!(!s.system_theme_pending());
+    }
+
     #[test]
     fn system_scheme_values() {
         assert_eq!(desktop_color_scheme(true), "prefer-dark");

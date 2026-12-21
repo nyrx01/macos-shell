@@ -145,15 +145,10 @@ impl Settings {
             false,
             false,
         );
-        for (i, (index, on, hit)) in [
+        for (i, (progress, hit)) in [
+            (self.transparency_phase(), Hit::ReduceTransparency),
             (
-                3,
-                self.config.glass.reduce_transparency,
-                Hit::ReduceTransparency,
-            ),
-            (
-                9,
-                self.config.notifications.reduce_motion,
+                self.toggle_progress(9, self.config.notifications.reduce_motion),
                 Hit::NotificationFlag(3),
             ),
         ]
@@ -163,7 +158,7 @@ impl Settings {
             add_toggle_progress(
                 content,
                 toggle_rect(group_row(area, 59., i, 0.)),
-                self.toggle_progress(index, on),
+                progress,
                 self.hover == Some(hit),
             );
         }

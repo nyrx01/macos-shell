@@ -44,12 +44,51 @@ pub(super) struct WaylandState {
 pub(super) struct LiveConfig {
     // Loaded from config at startup.
     pub(super) glass_params: GlassParams,
+    pub(super) reduced: bool,
+    pub(super) appearance: Option<(Instant, GlassParams)>,
     pub(super) surface_width: i32,
     /// Vertical placement: 0.0 = top, 0.5 = centered.
     pub(super) vertical_anchor: f32,
     /// Config file identity for live reload, including atomic replacements.
     pub(super) path: Option<PathBuf>,
     pub(super) stamp: Option<ConfigStamp>,
+}
+
+impl LiveConfig {
+    // Animate only a visible theme or accessibility change. An opacity drag
+    // remains direct, and an unrelated config write keeps the original clock.
+    pub(super) fn update_appearance(
+        &mut self,
+        config: &crate::config::Config,
+        visible: bool,
+        now: Instant,
+    ) -> GlassParams {
+        let target = config.glass_params();
+        let reduced = config.glass.reduce_transparency;
+        if !visible {
+            self.appearance = None;
+        } else if self.reduced != reduced || self.glass_params.palette != target.palette {
+            self.appearance = Some((now, self.sample_appearance(now)));
+        }
+        self.glass_params = target;
+        self.reduced = reduced;
+        self.sample_appearance(now)
+    }
+
+    pub(super) fn sample_appearance(&mut self, now: Instant) -> GlassParams {
+        let Some((start, from)) = self.appearance else {
+            return self.glass_params;
+        };
+        let duration = crate::animation::APPEARANCE_DURATION;
+        let elapsed = now.saturating_duration_since(start);
+        if elapsed >= duration {
+            self.appearance = None;
+            return self.glass_params;
+        }
+        let phase =
+            crate::animation::smoothstep(0.0, duration.as_secs_f32(), elapsed.as_secs_f32());
+        from.mix_appearance(self.glass_params, phase)
+    }
 }
 
 /// A single default activation, tied to the exact query and mode that
@@ -341,5 +380,68 @@ mod enter_tests {
             request.progress(Mode::Files, "report", false, now + Duration::from_secs(6)),
             EnterProgress::Expired
         );
+    }
+}
+
+#[cfg(test)]
+mod appearance_tests {
+    use super::*;
+    use crate::animation::APPEARANCE_DURATION as duration;
+    use crate::config::Config;
+    use crate::renderer::theme::Theme;
+
+    #[test]
+    fn visible_changes_are_continuous_and_reopening_uses_the_saved_material() {
+        let mut config = Config::default();
+        config.glass.liquid_glass_enabled = true;
+        let light = config.glass_params();
+        let mut live = LiveConfig {
+            glass_params: light,
+            reduced: false,
+            appearance: None,
+            surface_width: config.launcher_width(),
+            vertical_anchor: config.vertical_anchor(),
+            path: None,
+            stamp: None,
+        };
+        let start = Instant::now();
+        config.theme = Theme::Dark;
+        config.glass.reduce_transparency = true;
+        let dark = config.glass_params();
+        assert_eq!(
+            live.update_appearance(&config, true, start).palette,
+            light.palette
+        );
+        let mid = start + duration / 2;
+        let half = live.update_appearance(&config, true, mid);
+        assert_eq!(half.radius, light.radius);
+        assert!(half.palette.foreground[0] > light.palette.foreground[0]);
+        assert!(half.palette.foreground[0] < dark.palette.foreground[0]);
+        assert!((half.base_alpha - (1.0 + light.base_alpha) / 2.0).abs() < 1e-6);
+        assert_eq!(half.highlight_strength, light.highlight_strength / 2.0);
+        assert_eq!(live.appearance.unwrap().0, start);
+        config.theme = Theme::Light;
+        config.glass.reduce_transparency = false;
+        let reversed = live.update_appearance(&config, true, mid);
+        assert_eq!(reversed.palette, half.palette);
+        assert_eq!(reversed.base_alpha, half.base_alpha);
+        assert_eq!(
+            live.sample_appearance(mid + duration).palette,
+            light.palette
+        );
+        assert!(live.appearance.is_none());
+        config.glass.launcher_opacity = Some(45);
+        assert_eq!(
+            live.update_appearance(&config, true, mid + duration)
+                .base_alpha,
+            0.45
+        );
+        config.theme = Theme::Dark;
+        assert_eq!(
+            live.update_appearance(&config, false, mid + duration)
+                .palette,
+            dark.palette
+        );
+        assert!(live.appearance.is_none());
     }
 }
