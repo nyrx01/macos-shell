@@ -49,11 +49,15 @@ as a reference for the current network, Known Networks, Other Networks,
 hover actions and network details. Linux network management stays with NetworkManager.
 
 - Turn Wi-Fi on or off with the switch. **Scan Again** requests a new scan.
-  The switch moves immediately and returns to the confirmed state if a
-  change fails. Toggling the radio does not request a scan. After enabling
-  Wi-Fi, the page reads NetworkManager's cache after one second and once
-  more three seconds later if no access points have appeared. The ordinary
-  refresh interval is 15 seconds. Opening a dialog pauses refresh.
+  The switch, status and network groups respond together. When enabling
+  Wi-Fi, the page immediately shows saved profiles and names of nearby
+  networks remembered from this visit. Recently seen names are for display
+  only. Connect becomes available when NetworkManager reports a current
+  access point. If enabling fails, the page returns to the confirmed state.
+- The switch does not request a scan. After NetworkManager confirms power,
+  the page checks its access point cache immediately and, if empty, at short
+  intervals for up to five seconds. The ordinary refresh interval is 15
+  seconds. Opening a dialog pauses refresh.
 - Hover over a network and select **Connect**. Confirm an open or saved
   network, or enter a personal WPA/WPA2/WPA3 password. Enter submits the
   dialog. Escape or leaving the page discards the input.

@@ -52,7 +52,9 @@ pub(super) struct Wifi {
     worker: Option<Worker>,
     job: Option<Job>,
     requested_power: Option<bool>,
-    check_after_scan: bool,
+    discovery_until: Option<Instant>,
+    // Display names only. A remembered AP must never become a connection target.
+    recent: Vec<String>,
     progress: Option<&'static str>,
     error: Option<String>,
     refresh: Option<Instant>,
@@ -66,6 +68,15 @@ impl Wifi {
     pub(super) fn reset(&mut self) {
         // Dropping the sender closes this page's worker and its libnm session.
         *self = Self::default();
+    }
+
+    fn show_networks(&self) -> bool {
+        self.requested_power
+            .unwrap_or_else(|| self.state.as_ref().is_some_and(|s| s.enabled))
+    }
+
+    fn discovering(&self) -> bool {
+        self.requested_power == Some(true) || self.discovery_until.is_some()
     }
 
     fn busy(&self) -> bool {
@@ -88,11 +99,15 @@ impl Wifi {
         self.progress = action.progress();
         if let Action::Power { enabled } = action {
             self.requested_power = Some(enabled);
+            if enabled {
+                self.scroll = 0.0;
+                self.collapsed = false;
+            }
             self.power
                 .get_or_insert_with(|| ToggleMotion::new(!enabled))
                 .update(enabled, Instant::now());
         }
-        if !matches!(action, Action::Read) {
+        if !matches!(action, Action::Read | Action::Probe) {
             self.error = None;
         }
         self.dialog = None;
@@ -108,7 +123,8 @@ impl Wifi {
     fn poll(&mut self) -> bool {
         let Some(job) = &self.job else {
             if self.dialog.is_none() && self.refresh.is_none_or(|t| t <= Instant::now()) {
-                self.start(Action::Read);
+                let probing = self.discovery_until.is_some_and(|end| Instant::now() < end);
+                self.start(if probing { Action::Probe } else { Action::Read });
                 return self.state.is_none();
             }
             return false;
@@ -141,6 +157,14 @@ impl Wifi {
                 state.enabled = enabled;
                 if !enabled {
                     state.ip = None;
+                    if self.discovery_until.is_none() {
+                        self.recent = state
+                            .networks
+                            .iter()
+                            .filter(|n| !n.known() && n.strength.is_some())
+                            .map(|n| n.name.clone())
+                            .collect();
+                    }
                     state.networks.retain_mut(|network| {
                         network.connected = false;
                         network.strength = None;
@@ -150,22 +174,33 @@ impl Wifi {
                     });
                 }
             }
-            self.check_after_scan =
-                requested == Some(true) && state.enabled && self.error.is_none();
-            if self.check_after_scan || reply.enabled.is_none() {
-                self.refresh = Some(now + Duration::from_secs(1));
+            self.discovery_until = None;
+            if requested == Some(true) && state.enabled && self.error.is_none() {
+                // Check the existing libnm cache immediately, without requesting
+                // a scan or waiting a fixed second before showing its results.
+                self.discovery_until = Some(now + Duration::from_secs(5));
+                self.start(Action::Probe);
+            } else if reply.enabled.is_none() {
+                self.refresh = Some(now + Duration::from_millis(250));
             }
             return true;
         }
-        if std::mem::take(&mut self.check_after_scan)
-            && reply
-                .state
-                .as_ref()
-                .is_some_and(|s| s.enabled && s.networks.iter().all(|n| n.strength.is_none()))
-        {
-            self.refresh = Some(now + Duration::from_secs(3));
+        if self.discovery_until.is_some() && reply.enabled == Some(true) && self.error.is_none() {
+            // The adapter is up, but NetworkManager has no access points yet.
+            self.refresh = Some(now + Duration::from_millis(200));
+            return changed;
         }
-        let changed = changed || self.state != reply.state;
+        let was_discovering = self.discovery_until.take().is_some();
+        if reply.state.as_ref().is_none_or(|next| {
+            next.enabled
+                || self
+                    .state
+                    .as_ref()
+                    .is_none_or(|old| old.device != next.device)
+        }) {
+            self.recent.clear();
+        }
+        let changed = changed || was_discovering || self.state != reply.state;
         self.state = reply.state;
         changed
     }

@@ -53,16 +53,17 @@ def saved_security(profile):
             "wpa-eap": "Enterprise"}.get(setting.get_key_mgmt(), "Protected")
 
 
-def networks(device, profiles):
+def networks(device, profiles, *, enabled=True):
     """Use libnm's compatibility check, including BSSID and security constraints."""
-    active = device.get_active_access_point()
-    connection = device.get_active_connection()
+    active = device.get_active_access_point() if enabled else None
+    connection = device.get_active_connection() if enabled else None
     # An AP may already be selected during authentication or DHCP.
     # NM_ACTIVE_CONNECTION_STATE_ACTIVATED is 2.
     if not connection or int(connection.get_state()) != 2:
         active = None
     current = connection.get_connection() if active else None
-    aps = sorted((ap for ap in device.get_access_points() if ssid(ap)),
+    available = device.get_access_points() if enabled else ()
+    aps = sorted((ap for ap in available if ssid(ap)),
                  key=lambda ap: (ap == active, ap.get_strength()), reverse=True)
     rows = []
     known = set()
@@ -100,11 +101,11 @@ def network(raw, ap, profile, connected):
 
 def snapshot(client, device):
     enabled = client.wireless_get_enabled()
-    ip = device.get_ip4_config()
+    ip = device.get_ip4_config() if enabled else None
     addresses = ip.get_addresses() if ip else []
     return dict(device=device.get_path(), enabled=enabled,
                 ip=addresses[0].get_address() if addresses else None,
-                networks=networks(device, client.get_connections()) if enabled else [])
+                networks=networks(device, client.get_connections(), enabled=enabled))
 
 
 def run_async(start, finish, *args):
@@ -176,7 +177,7 @@ def join(client, device, ap, profile, password):
 
 def perform(client, device, request):
     action = request["action"]
-    if action == "read":
+    if action in ("read", "probe"):
         return
     require(device.get_path() == request["device"])
     if action == "power":
@@ -239,6 +240,12 @@ def handle(client, request):
         return {"error": "Cannot reach NetworkManager."}
     except WifiError as error:
         return {"error": str(error)}
+    # Only consult libnm's local AP cache during radio startup. Build a full
+    # list once there is something current to show, or on the final read.
+    if (request["action"] == "probe" and request["device"] == device.get_path()
+            and client.wireless_get_enabled()
+            and not any(ssid(ap) for ap in device.get_access_points())):
+        return {"enabled": True}
     result = {}
     try:
         perform(client, device, request)

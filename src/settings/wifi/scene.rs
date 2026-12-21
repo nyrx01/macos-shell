@@ -68,7 +68,7 @@ fn detail_button(row: Rect, item: &Network) -> Rect {
 impl Wifi {
     fn sections(&self, c: Rect, offset: f32) -> Vec<Section> {
         let mut sections = Vec::new();
-        if !self.state.as_ref().is_some_and(|s| s.enabled) {
+        if !self.show_networks() {
             return sections;
         }
         let [x, _, w, _] = header(c).0;
@@ -95,6 +95,8 @@ impl Wifi {
             };
             let h = if other && self.collapsed {
                 0.
+            } else if other && count == 0 && self.discovering() {
+                ROW * self.recent.len().max(1) as f32
             } else {
                 ROW * count.max(1) as f32
             };
@@ -223,16 +225,19 @@ impl Settings {
             self.wifi_dialog(root, c, dialog);
             return;
         }
-        let enabled = wifi.state.as_ref().is_some_and(|s| s.enabled);
-        let status = wifi.progress.or(wifi.error.as_deref()).unwrap_or_else(|| {
-            if wifi.state.is_none() {
-                "Checking Wi-Fi…"
-            } else if !enabled {
-                "Off"
-            } else {
-                "On"
-            }
-        });
+        let enabled = wifi.show_networks();
+        let status = match wifi.requested_power {
+            Some(true) => "Turning On…",
+            Some(false) => "Turning Off…",
+            None => wifi
+                .progress
+                .or(wifi.error.as_deref())
+                .unwrap_or(match &wifi.state {
+                    None => "Checking Wi-Fi…",
+                    Some(s) if s.enabled => "On",
+                    Some(_) => "Off",
+                }),
+        };
         root.children.extend([
             plate_node(card, 10., GROUP_FILL),
             icon(Page::Wifi.icon(), [x + 10., y + 9., 34., 34.]),
@@ -284,13 +289,37 @@ impl Settings {
             list.children
                 .push(plate_node(section.bounds, 10., GROUP_FILL));
             if section.count == 0 {
-                list.children.push(row_label(
-                    [x, y, w, h],
-                    "No other networks found",
-                    13.,
-                    SECONDARY,
-                    2,
-                ));
+                if wifi.discovering() && !wifi.recent.is_empty() {
+                    // These passive rows have no hit target or cached signal strength.
+                    for (i, name) in wifi.recent.iter().enumerate() {
+                        let top = y + i as f32 * ROW;
+                        if top + ROW < viewport.0[1] || top > viewport.0[1] + viewport.0[3] {
+                            continue;
+                        }
+                        list.children.push(row_label(
+                            [x + 13., top, w - 134., ROW],
+                            name,
+                            13.5,
+                            SECONDARY,
+                            1,
+                        ));
+                        list.children.push(row_label(
+                            [x + w - 117., top, 104., ROW],
+                            "Recently seen",
+                            11.5,
+                            SECONDARY,
+                            3,
+                        ));
+                    }
+                } else {
+                    let message = if wifi.discovering() {
+                        "Looking for networks…"
+                    } else {
+                        "No other networks found"
+                    };
+                    list.children
+                        .push(row_label([x, y, w, h], message, 13., SECONDARY, 2));
+                }
             }
             for i in section.start..section.start + section.count {
                 let row = section.row(i);
@@ -355,6 +384,8 @@ impl Settings {
         };
         let subtitle = if item.connected {
             "Connected"
+        } else if item.strength.is_none() && self.wifi.discovering() {
+            "Saved"
         } else if item.strength.is_none() {
             "Not in range"
         } else if !item.can_join() {

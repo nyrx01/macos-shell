@@ -63,6 +63,7 @@ pub(super) struct Reply {
 #[serde(tag = "action", rename_all = "snake_case")]
 pub(super) enum Action {
     Read,
+    Probe,
     Scan,
     Power { enabled: bool },
     Join { target: Target, password: String },
@@ -74,7 +75,7 @@ pub(super) enum Action {
 impl Action {
     pub fn progress(&self) -> Option<&'static str> {
         Some(match self {
-            Self::Read | Self::Power { .. } => return None,
+            Self::Read | Self::Probe | Self::Power { .. } => return None,
             Self::Scan => "Looking for networks…",
             Self::Join { .. } => "Connecting…",
             Self::AutoJoin { .. } => "Saving Auto-Join…",

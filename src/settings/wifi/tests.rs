@@ -23,6 +23,11 @@ fn has_text(node: &LayerNode, text: &str) -> bool {
         || node.children.iter().any(|child| has_text(child, text))
 }
 
+fn has_label(node: &LayerNode, text: &str) -> bool {
+    node.label.as_ref().is_some_and(|l| l.text == text)
+        || node.children.iter().any(|child| has_label(child, text))
+}
+
 fn point(c: Rect, dx: f32, dy: f32) -> [f64; 2] {
     [(c.0[0] + dx) as f64, (c.0[1] + dy) as f64]
 }
@@ -51,7 +56,7 @@ fn connected_known_and_other_share_render_and_hit_geometry() {
         let p = point(c, c.0[2] / 2., 306.).map(|v| v * UI_SCALE as f64);
         s.pointer(size, Some(p));
         assert_eq!(s.hover, Some(Hit::Wifi(WifiHit::Connect(2))));
-        assert!(has_text(&s.scene(size), "Connect"));
+        assert!(has_label(&s.scene(size), "Connect"));
         s.activate(size, p);
         assert!(s.wifi_password_focused());
         assert!(!s.wifi_active());
@@ -172,9 +177,12 @@ fn one_helper_for_repeated_power_clicks_without_reloading_the_page() {
     s.wifi.worker = Some(Worker::with_helper(
         r#"
 import json, sys
-for expected, line in zip([False, True, False, True], sys.stdin):
-    assert json.loads(line) == {"action":"power", "enabled":expected, "device":"/wifi0"}
+for expected in [False, True, False, True]:
+    assert json.loads(sys.stdin.readline()) == {"action":"power", "enabled":expected, "device":"/wifi0"}
     print(json.dumps({"enabled": expected}), flush=True)
+    if expected:
+        assert json.loads(sys.stdin.readline()) == {"action":"probe", "device":"/wifi0"}
+        print('{"enabled":true}', flush=True)
 "#,
     ));
     for enabled in [false, true, false, true] {
@@ -182,7 +190,28 @@ for expected, line in zip([False, True, False, True], sys.stdin):
         assert!(s.wifi_animating());
         assert_eq!(s.wifi.requested_power, Some(enabled));
         assert!(s.wifi.progress.is_none());
-        assert!(!has_text(&s.scene(INITIAL), "Checking Wi-Fi"));
+        let first = s.scene(INITIAL);
+        assert!(!has_text(&first, "Checking Wi-Fi"));
+        if enabled {
+            // Before the acknowledgement or any timer, the switch, status
+            // and body must already agree on the very first frame.
+            for text in [
+                "Turning On…",
+                "Known Networks",
+                "Home",
+                "Saved",
+                "Other Networks",
+                "Кафе",
+                "Recently seen",
+            ] {
+                assert!(has_text(&first, text), "missing {text}");
+            }
+            assert!(!has_label(&first, "Off"));
+            assert!(!has_text(&first, "Not in range"));
+        } else {
+            assert!(has_text(&first, "Turning Off…"));
+            assert!(!has_text(&first, "Other Networks"));
+        }
         wait_for_reply(&s);
         assert!(s.poll_wifi());
         let state = s.wifi.state.as_ref().unwrap();
@@ -196,6 +225,14 @@ for expected, line in zip([False, True, False, True], sys.stdin):
                 .all(|n| n.known() && !n.connected && !n.can_join())
         );
         assert!(s.wifi.error.is_none());
+        if enabled {
+            // The first cache check has already started without a poll timeout.
+            wait_for_reply(&s);
+            assert!(!s.wifi.poll());
+            assert!(has_text(&s.scene(INITIAL), "Recently seen"));
+            let c = layout(INITIAL).unwrap().content;
+            assert!(s.wifi.hit(c, point(c, c.0[2] / 2., 294.)).is_none());
+        }
         assert!(s.wifi_ready().is_none());
     }
     s.select(Page::General);
@@ -243,4 +280,57 @@ fn identical_background_snapshot_does_not_invalidate_the_page() {
         .unwrap();
     assert!(!s.poll_wifi());
     assert!(!s.wifi.busy());
+}
+
+#[test]
+fn first_enable_has_immediate_feedback_even_without_cached_networks() {
+    let mut s = fixture();
+    let state = s.wifi.state.as_mut().unwrap();
+    state.enabled = false;
+    state.networks.clear();
+    s.wifi.worker = Some(Worker::with_helper(
+        r#"
+import json, sys
+assert json.loads(sys.stdin.readline())["action"] == "power"
+print('{"enabled": true}', flush=True)
+assert json.loads(sys.stdin.readline())["action"] == "probe"
+print('{"state":{"device":"/wifi0","enabled":true,"ip":null,"networks":[{"name":"Guest","target":{"ssid":"00","security":"Open","uuid":null,"bssid":"a"},"auto_join":false,"connected":false,"strength":20,"frequency":2412}]}}', flush=True)
+"#,
+    ));
+    s.wifi.activate(WifiHit::Power);
+    let first = s.scene(MINIMUM);
+    assert!(has_text(&first, "Turning On…"));
+    assert!(has_text(&first, "Looking for networks…"));
+    assert!(!has_text(&first, "No other networks found"));
+    wait_for_reply(&s);
+    assert!(s.poll_wifi());
+    wait_for_reply(&s);
+    assert!(s.poll_wifi());
+    assert!(has_text(&s.scene(MINIMUM), "Guest"));
+    assert!(!s.wifi.discovering());
+    assert!(s.wifi.networks()[0].can_join());
+}
+
+#[test]
+fn denied_enable_clears_the_preview_and_returns_to_off() {
+    let mut s = fixture();
+    let state = s.wifi.state.as_mut().unwrap();
+    state.enabled = false;
+    state.networks.clear();
+    s.wifi.recent.push("Coffee shop".into());
+    s.wifi.worker = Some(Worker::with_helper(
+        r#"
+import sys
+sys.stdin.readline()
+print('{"enabled":false,"error":"denied"}',flush=True)
+"#,
+    ));
+    s.wifi.activate(WifiHit::Power);
+    assert!(has_text(&s.scene(INITIAL), "Coffee shop"));
+    wait_for_reply(&s);
+    assert!(s.poll_wifi());
+    assert!(!s.wifi.show_networks());
+    assert!(!s.wifi.discovering());
+    assert!(!has_text(&s.scene(INITIAL), "Coffee shop"));
+    assert!(has_text(&s.scene(INITIAL), "denied"));
 }

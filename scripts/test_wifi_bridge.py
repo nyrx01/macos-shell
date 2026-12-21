@@ -148,6 +148,35 @@ class WifiTests(unittest.TestCase):
         self.assertEqual(bridge.snapshot(self.client, self.device)["networks"], [])
         self.device.get_access_points.assert_not_called()
 
+    def test_radio_off_keeps_only_saved_profiles_for_first_frame(self):
+        saved = profile(b"Home")
+        self.client.get_connections.return_value = [saved]
+        self.client.wireless_get_enabled.return_value = False
+        state = bridge.snapshot(self.client, self.device)
+        self.assertFalse(state["enabled"])
+        self.assertEqual([row["name"] for row in state["networks"]], ["Home"])
+        row = state["networks"][0]
+        self.assertIsNone(row["target"]["bssid"])
+        self.assertIsNone(row["strength"])
+        self.assertFalse(row["connected"])
+        self.device.get_access_points.assert_not_called()
+        self.device.get_active_connection.assert_not_called()
+
+    def test_probe_uses_existing_cache_only_until_first_visible_ap(self):
+        nm = Mock()
+        nm.DeviceWifi = type(self.device)
+        self.client.get_devices.return_value = [self.device]
+        self.device.get_access_points.return_value = []
+        request = dict(action="probe", device="/wifi0")
+        with patch.object(bridge, "NM", nm, create=True):
+            self.assertEqual(bridge.handle(self.client, request), {"enabled": True})
+            self.client.get_connections.assert_not_called()
+            self.device.get_access_points.return_value = [self.ap]
+            result = bridge.handle(self.client, request)
+            self.assertEqual(result["state"]["networks"][0]["name"], "Cafe")
+        self.device.request_scan_async.assert_not_called()
+        self.client.get_connections.assert_called_once()
+
     @patch.object(bridge, "join")
     def test_cannot_join_after_security_or_device_change(self, join):
         request = self.request("join")
