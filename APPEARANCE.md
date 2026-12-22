@@ -4,7 +4,7 @@ Settings → Appearance selects Light or Dark for hks-shell Settings, the launch
 
 The same click writes `org.gnome.desktop.interface color-scheme` through GSettings (prefer-light or prefer-dark), verifies the value and reports failure separately from the shell setting. On Niri, applications using the GTK Settings portal can follow this preference. On Arch, install `gsettings-desktop-schemas` and `xdg-desktop-portal-gtk` if missing, and ensure the GTK Settings backend is selected. This does not forcibly overwrite GTK themes, Qt style configuration, apps' explicit theme choices, or Niri config. Older applications may not follow the preference. External theme changes are not automatically imported into hks-shell.
 
-Launcher-specific controls now live in Settings → Launcher. Launcher opacity is an optional `glass.launcher_opacity` percentage (35–100); the slider previews the numerical setting and saves it on release. Reduce transparency forces fully opaque material without discarding the saved opacity. Corner radius and geometry remain read-only. The Launcher page uses shared smooth scrolling and one-third viewport bottom spacing.
+Launcher-specific controls now live in Settings → Launcher. The Launcher opacity slider previews the value from 35% to 100% and saves it to `glass.launcher_opacity` on release. Settings → Accessibility → Reduce Transparency forces fully opaque material without discarding the saved opacity. Corner radius and geometry remain read-only. The Launcher page uses shared smooth scrolling and one-third viewport bottom spacing.
 
 Existing image artwork is not inverted. Automatic scheduled theme switching is not implemented.
 
@@ -37,7 +37,7 @@ Current material tuning: the optical preview uses colored registration bands and
 
 ### Frosted and Liquid material profiles
 
-In the full edition, choose **Settings → Appearance → System glass style**. Select Liquid Glass again after upgrading to regenerate a previously saved profile. The Clear–Tinted slider controls density separately. Switching styles clears the launcher opacity override. Reduce transparency still takes precedence.
+In the full edition, choose **Settings → Appearance → System glass style**. The Clear–Tinted slider controls density separately. Switching styles clears the launcher opacity override. After upgrading, select the current style again to refresh the Niri profile and keep the override. Reduce transparency still takes precedence.
 
 Both styles request a backdrop region matching the launcher contour. In Settings, glass controls sample previously painted content inside the window. Desktop refraction behind the launcher requires compositor support.
 

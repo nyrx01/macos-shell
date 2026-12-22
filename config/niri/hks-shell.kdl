@@ -43,6 +43,15 @@ layer-rule {
     }
 }
 
+// Keep focus colors and shadows outside the translucent Settings sidebar.
+window-rule {
+    match app-id="^hks-shell-settings$"
+    draw-border-with-background false
+    shadow {
+        draw-behind-window false
+    }
+}
+
 // Standalone optical test capsule, deliberately no compositor effects.
 window-rule {
     match app-id="^hks-shell-glass-lab$"

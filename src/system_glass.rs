@@ -18,10 +18,21 @@ pub(crate) enum Backend {
     Stock,
 }
 
+// Also ship this rule in the Full Shell include. A source build can use
+// the managed glass profile without installing the compositor fragment.
+const SETTINGS_RULE: &str = r#"window-rule {
+    match app-id="^hks-shell-settings$"
+    draw-border-with-background false
+    shadow {
+        draw-behind-window false
+    }
+}
+"#;
+
 fn profile(liquid: bool) -> String {
     let (passes, offset) = if liquid { (1, "1.5") } else { (3, "3.0") };
     format!(
-        "{HEADER}blur {{\n    on\n    passes {passes}\n    offset {offset}\n    noise 0.0\n    saturation 1.0\n}}\n"
+        "{HEADER}blur {{\n    on\n    passes {passes}\n    offset {offset}\n    noise 0.0\n    saturation 1.0\n}}\n{SETTINGS_RULE}"
     )
 }
 
@@ -350,6 +361,18 @@ mod tests {
             assert!(!text.contains("off false"));
         }
     }
+    #[test]
+    fn settings_focus_decoration_stays_outside_the_sidebar() {
+        assert!(include_str!("../config/niri/hks-shell.kdl").contains(SETTINGS_RULE));
+        assert!(!include_str!("../config/niri/launcher.kdl").contains("hks-shell-settings"));
+        for liquid in [true, false] {
+            let text = profile(liquid);
+            assert!(text.contains(r#"match app-id="^hks-shell-settings$""#));
+            assert!(text.contains("draw-border-with-background false"));
+            assert!(text.contains("draw-behind-window false"));
+        }
+    }
+
     #[test]
     fn lg_only_refracts_the_region_aware_launcher() {
         let liquid = lg_launcher(true);

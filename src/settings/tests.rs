@@ -4,10 +4,10 @@ use super::appearance::{
     glass_density_at, glass_density_rect, glass_material_rect, glass_preview_rect,
     theme_choice_rect,
 };
-use super::controls::{search_label, toggle_rect};
+use super::controls::{group_row, search_label, toggle_rect};
 use super::general::{GENERAL_LINKS, config_rect, general_link};
 use super::input::hit;
-use super::launcher::{position_rect, transparency_row};
+use super::launcher::position_rect;
 use super::scene::{content_backing, sidebar_blur_regions, window_regions};
 use super::sidebar::{
     category_rows, category_top, filtered_pages, filtered_top, liquid_control_appearance,
@@ -301,30 +301,41 @@ fn groups_have_bounded_width_and_buttons_match() {
     assert_eq!(sidebar_backing(l.sidebar).0[0], 0.0);
 }
 #[test]
-fn transparency_toggle_hit_and_removed_close() {
+fn reduce_transparency_is_only_available_in_accessibility() {
+    fn has_toggle(n: &LayerNode) -> bool {
+        n.label
+            .as_ref()
+            .is_some_and(|label| label.text.eq_ignore_ascii_case("Reduce Transparency"))
+            || n.children.iter().any(has_toggle)
+    }
+    let mut s = fixture();
+    for size in [MINIMUM, INITIAL, [1600, 900]] {
+        let c = layout(size).unwrap().content;
+        let center = |top, index| {
+            let [x, y, w, h] = toggle_rect(group_row(c, top, index, 0.0)).0;
+            [x + w / 2.0, y + h / 2.0].map(|v| (v * UI_SCALE) as f64)
+        };
+        s.page = Page::Accessibility;
+        assert!(has_toggle(&s.scene(size)));
+        assert_eq!(
+            s.active_hit(size, center(59.0, 0)),
+            Some(Hit::ReduceTransparency)
+        );
+
+        s.page = Page::Launcher;
+        for reduced in [false, true] {
+            s.config.glass.reduce_transparency = reduced;
+            assert!(!has_toggle(&s.scene(size)));
+            // The former switch position must not remain an invisible hit target.
+            assert_eq!(s.active_hit(size, center(167.0, 2)), None);
+        }
+    }
+}
+
+#[test]
+fn sidebar_header_hits_search() {
     let size = MINIMUM;
     let l = layout(size).unwrap();
-    let [x, y, _, _] = toggle_rect(transparency_row(l.content)).0;
-    assert_eq!(
-        hit(
-            size,
-            Page::Launcher,
-            [(x + 4.0) as f64, (y + 4.0) as f64],
-            0.0,
-            ""
-        ),
-        Some(Hit::ReduceTransparency)
-    );
-    assert_ne!(
-        hit(
-            size,
-            Page::Appearance,
-            [(x + 4.0) as f64, (y + 4.0) as f64],
-            0.0,
-            ""
-        ),
-        Some(Hit::ReduceTransparency)
-    );
     assert_eq!(
         hit(
             size,

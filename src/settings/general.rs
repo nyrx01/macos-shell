@@ -133,6 +133,18 @@ impl Settings {
         ));
     }
 
+    pub(super) fn toggle_transparency(&mut self) {
+        self.poll_toggles();
+        match crate::config::toggle_reduce_transparency() {
+            Ok(()) => {
+                self.config = crate::config::Config::load();
+                self.poll_toggles();
+                self.status = Some("Saved.".into());
+            }
+            Err(err) => self.status = Some(format!("Could not save: {err}")),
+        }
+    }
+
     pub(super) fn accessibility_scene(&self, content: &mut LayerNode, area: Rect) {
         let [_, y, _, _] = area.0;
         let [group_x, _, group_w, _] = group_rect(area, 59.0, 1).0;

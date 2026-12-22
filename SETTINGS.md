@@ -134,8 +134,9 @@ The service can still finish a command that the user already issued.
 ## Accessibility
 
 [Reduce Transparency](https://support.apple.com/guide/mac-help/unac089/mac)
-uses the same preference as Launcher. It affects the Settings sidebar,
-launcher and notification backgrounds.
+is controlled from Accessibility. It makes the Settings sidebar, launcher and
+notification backgrounds opaque. The Launcher page disables the opacity slider
+while this is on and restores the saved level when it is off.
 [Reduce Motion](https://support.apple.com/guide/mac-help/mchla3c4f1da/mac)
 uses the existing notification banner preference. These switches apply to
 Full Shell and leave other applications’ accessibility settings alone.

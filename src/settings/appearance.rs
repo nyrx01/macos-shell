@@ -550,7 +550,7 @@ impl Settings {
         ));
         let status = feedback
             .or(if self.config.glass.reduce_transparency {
-                Some("Reduce transparency is enabled in Launcher; the launcher stays opaque.")
+                Some("Reduce Transparency is enabled in Accessibility.")
             } else {
                 None
             })

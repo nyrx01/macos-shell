@@ -1,16 +1,24 @@
 //! Launcher position, transparency and scrollable control layout.
 
 use super::controls::{
-    add_group, add_slider_progress, add_toggle_progress, group_row, label, plate, right_label,
-    row_label, slider_rect, toggle_rect,
+    add_group, add_slider_progress, group_row, label, plate, right_label, row_label, slider_rect,
 };
 use super::{
     FG, Hit, MUTED, ROW_H, SECONDARY, Settings, contains, group_rect, padded_scroll_limit,
 };
 use crate::renderer::hierarchy::{LayerNode, Rect};
 
+const VIEW_TOP: f32 = 55.0;
+const WINDOW_TOP: f32 = 59.0;
+// Each two-row group takes two rows plus one row for its heading and spacing.
+const MATERIAL_TOP: f32 = WINDOW_TOP + ROW_H * 3.0;
+const CORNERS_TOP: f32 = MATERIAL_TOP + ROW_H * 3.0;
+const SEARCH_TOP: f32 = CORNERS_TOP + ROW_H * 3.0;
+const STATUS_TOP: f32 = SEARCH_TOP + 23.0 + ROW_H * 5.0 + 8.0;
+const STATUS_HEIGHT: f32 = 32.0;
+
 pub(super) fn position_rect(content: Rect, up: bool) -> Rect {
-    let [x, y, w, _] = group_rect(content, 59.0, 2).0;
+    let [x, y, w, _] = group_rect(content, WINDOW_TOP, 2).0;
     Rect([
         x + w - 12.0 - if up { 26.0 } else { 58.0 },
         y + ROW_H + 5.0,
@@ -20,21 +28,18 @@ pub(super) fn position_rect(content: Rect, up: bool) -> Rect {
 }
 
 fn launcher_opacity_rect(c: Rect) -> Rect {
-    slider_rect(group_row(c, 167.0, 1, 0.0))
+    slider_rect(group_row(c, MATERIAL_TOP, 1, 0.0))
 }
 pub(super) fn launcher_opacity_at(c: Rect, p: [f64; 2]) -> u32 {
     let [x, _, w, _] = launcher_opacity_rect(c).0;
     (35.0 + 65.0 * ((p[0] as f32 - x) / w).clamp(0.0, 1.0)).round() as u32
 }
-pub(super) fn transparency_row(content: Rect) -> Rect {
-    group_row(content, 167.0, 2, 0.0)
-}
 pub(super) fn launcher_view(c: Rect) -> Rect {
     let [x, y, w, h] = c.0;
-    Rect([x, y + 55.0, w, (h - 55.0).max(0.0)])
+    Rect([x, y + VIEW_TOP, w, (h - VIEW_TOP).max(0.0)])
 }
 pub(super) fn launcher_limit(c: Rect) -> f32 {
-    padded_scroll_limit(662.0 - 55.0, launcher_view(c).0[3])
+    padded_scroll_limit(STATUS_TOP + STATUS_HEIGHT - VIEW_TOP, launcher_view(c).0[3])
 }
 pub(super) fn launcher_scrolled(c: Rect, scroll: f32) -> Rect {
     let [x, y, w, h] = c.0;
@@ -49,7 +54,6 @@ pub(super) fn launcher_hit(c: Rect, p: [f64; 2], scroll: f32) -> Option<Hit> {
         (position_rect(c, false), Hit::PositionDown),
         (position_rect(c, true), Hit::PositionUp),
         (launcher_opacity_rect(c), Hit::LauncherOpacity),
-        (toggle_rect(transparency_row(c)), Hit::ReduceTransparency),
     ] {
         if contains(r, p) {
             return Some(hit);
@@ -76,18 +80,6 @@ impl Settings {
         }
     }
 
-    pub(super) fn toggle_transparency(&mut self) {
-        self.poll_toggles();
-        match crate::config::toggle_reduce_transparency() {
-            Ok(()) => {
-                self.config = crate::config::Config::load();
-                self.poll_toggles();
-                self.status = Some("Saved. Applies to the launcher.".into());
-            }
-            Err(err) => self.status = Some(format!("Could not save: {err}")),
-        }
-    }
-
     pub(super) fn launcher_scene(&self, content: &mut LayerNode, area: Rect) {
         let c = launcher_scrolled(area, self.launcher_scroll);
         let view = launcher_view(area);
@@ -99,7 +91,7 @@ impl Settings {
         add_group(
             &mut body,
             c,
-            59.0,
+            WINDOW_TOP,
             "Window",
             &[("Width", &width), ("Vertical position", "")],
             false,
@@ -107,7 +99,7 @@ impl Settings {
         );
         let minus = position_rect(c, false);
         let plus = position_rect(c, true);
-        let [gx, gy, gw, _] = group_rect(c, 59.0, 2).0;
+        let [gx, gy, gw, _] = group_rect(c, WINDOW_TOP, 2).0;
         let position = format!("{}%", self.config.position_percent());
         let value_left = gx + gw * 0.52;
         body.children.push(right_label(
@@ -162,7 +154,7 @@ impl Settings {
         add_group(
             &mut body,
             c,
-            167.0,
+            MATERIAL_TOP,
             "Material",
             &[
                 (
@@ -170,7 +162,6 @@ impl Settings {
                     if reduced { "Opaque" } else { "Glass" },
                 ),
                 ("Launcher opacity", ""),
-                ("Reduce transparency", ""),
             ],
             false,
             false,
@@ -190,16 +181,10 @@ impl Settings {
             SECONDARY,
             3,
         ));
-        add_toggle_progress(
-            &mut body,
-            toggle_rect(transparency_row(c)),
-            reduction,
-            self.hover == Some(Hit::ReduceTransparency),
-        );
         add_group(
             &mut body,
             c,
-            311.0,
+            CORNERS_TOP,
             "Corners",
             &[
                 ("Launcher corner radius", &radius),
@@ -211,7 +196,7 @@ impl Settings {
         add_group(
             &mut body,
             c,
-            419.0,
+            SEARCH_TOP,
             "Search & navigation",
             &[
                 ("Search sources", "Apps, Files, Clipboard"),
@@ -225,7 +210,7 @@ impl Settings {
         );
         if let Some(status) = &self.status {
             body.children.push(label(
-                [gx + 4.0, c.0[1] + 630.0, gw - 8.0, 32.0],
+                [gx + 4.0, c.0[1] + STATUS_TOP, gw - 8.0, STATUS_HEIGHT],
                 status,
                 12.0,
                 SECONDARY,

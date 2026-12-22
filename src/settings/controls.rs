@@ -383,7 +383,7 @@ fn control_shadow(rect: Rect, radius: f32) -> LayerNode {
 // Clip the common capsule silhouette to one half. The internal boundary
 // is straight, not the rounded end of a separate button.
 
-// Shared across the Accessibility and Launcher pages and the sidebar backing.
+// The Accessibility switch also animates the sidebar and the Launcher opacity slider.
 const TRANSPARENCY: usize = 3;
 
 impl Settings {

@@ -185,6 +185,12 @@ Remove conflicting forced blur/shadow rules for the
 its own exterior shadow. The legacy `hks-shell` namespace uses compositor
 rounding and shadow as a fallback.
 
+The Full Shell fragment keeps the border, focus ring and shadow outside
+the translucent Settings window. If the sidebar changes brightness when
+opening the launcher, update the included fragment. For a source build
+using the managed Niri profile, select the current glass style again under
+Settings → Appearance to refresh the rule without resetting launcher opacity.
+
 Validate your configuration before restarting or reloading Niri. Other
 Wayland compositors may not offer equivalent blur or clipboard behavior.
 

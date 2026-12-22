@@ -90,7 +90,8 @@ fn update_setting_text(
     key: &str,
     value: toml_edit::Item,
 ) -> Result<String, String> {
-    toml::from_str::<Config>(text).map_err(|e| format!("Invalid existing configuration: {e}"))?;
+    let before = toml::from_str::<Config>(text)
+        .map_err(|e| format!("Invalid existing configuration: {e}"))?;
     let mut doc = text
         .parse::<toml_edit::DocumentMut>()
         .map_err(|e| e.to_string())?;
@@ -101,9 +102,11 @@ fn update_setting_text(
         .get_mut(section)
         .and_then(|i| i.as_table_like_mut())
         .ok_or("Invalid configuration table")?;
-    // Explicit changes to the shared material or density supersede the
-    // old per-launcher override. Other edits must keep it intact.
-    if section == "glass" && matches!(key, "liquid_glass_enabled" | "liquid_glass_level") {
+    // Reapplying the same style refreshes Niri's rules without losing the
+    // user's launcher opacity. A new material or density still supersedes it.
+    let material_changed =
+        key == "liquid_glass_enabled" && value.as_bool() != Some(before.glass.liquid_glass_enabled);
+    if section == "glass" && (material_changed || key == "liquid_glass_level") {
         table.remove("launcher_opacity");
     }
     table.insert(key, value);
@@ -361,6 +364,16 @@ mod appearance_tests {
 
 #[cfg(test)]
 mod liquid_glass_tests {
+    #[test]
+    fn reapplying_the_profile_keeps_launcher_opacity() {
+        for liquid in [true, false] {
+            let before = format!("[glass]\nliquid_glass_enabled={liquid}\nlauncher_opacity=35\n");
+            let refresh = glass_material_text(&before, liquid).unwrap();
+            assert_eq!(Config::parse(&refresh).glass.launcher_opacity, Some(35));
+            let changed = glass_material_text(&before, !liquid).unwrap();
+            assert_eq!(Config::parse(&changed).glass.launcher_opacity, None);
+        }
+    }
     #[test]
     fn material_switch_preserves_density_and_selects_clearer_launcher() {
         use super::*;
