@@ -1,4 +1,6 @@
 //! Validate the managed Niri include against the selected compositor before installing it.
+mod reload;
+
 use std::{
     fs,
     io::{self, Write},
@@ -202,11 +204,9 @@ fn install_main(original: &str, include: &str, managed: &str) -> String {
     result.push('\n');
     result
 }
-pub(crate) fn apply(liquid: bool) -> Result<Backend, String> {
-    if std::env::var_os("NIRI_SOCKET").is_none() {
-        return Err("Niri session not detected".into());
-    }
-    apply_profile(&main_path()?, NAME, HEADER, |backend| {
+pub(crate) fn apply(liquid: bool) -> Result<(Backend, bool), String> {
+    let socket = std::env::var_os("NIRI_SOCKET").ok_or("Niri session not detected")?;
+    let backend = apply_profile(&main_path()?, NAME, HEADER, |backend| {
         let mut text = profile(liquid);
         match backend {
             Backend::NiriLg => text.push_str(&lg_launcher(liquid)),
@@ -214,7 +214,11 @@ pub(crate) fn apply(liquid: bool) -> Result<Backend, String> {
             Backend::Stock => {}
         }
         text
-    })
+    })?;
+    // The edit lock is released. The worker can now wait for the compositor
+    // without holding up other config edits, including wallpaper changes.
+    let loaded = reload::current(Path::new(&socket));
+    Ok((backend, loaded != Some(false)))
 }
 
 // Separate include, scoped only to the test lens. Never alter global blur.

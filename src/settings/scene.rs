@@ -5,8 +5,8 @@ use super::controls::{GlassControl, glass_control, label, plate};
 use super::sidebar::{nav_arrow, nav_divider, nav_hover, nav_rect, sidebar_backing};
 use super::sound::sound_content;
 use super::{
-    BACKING_OVERLAP, CORNER_RADIUS, FG, Hit, Page, SECONDARY, SIDEBAR_OPACITY, SOUND_SCALE,
-    Settings, UI_SCALE, WINDOW_FILL, group_rect, layout,
+    BACKING_OVERLAP, CORNER_RADIUS, FG, Hit, Page, SECONDARY, SOUND_SCALE, Settings, UI_SCALE,
+    WINDOW_FILL, group_rect, layout,
 };
 use crate::renderer::hierarchy::{LayerNode, Rect};
 
@@ -158,7 +158,7 @@ impl Settings {
         // Set only the sidebar backing alpha after palette conversion.
         // Keep sidebar labels, icons, controls and right pane fully opaque.
         if let Some(bg) = root.children[2].panel.as_mut() {
-            let base = SIDEBAR_OPACITY * (1.0 - liquid) + 0.76 * liquid;
+            let base = self.sidebar_opacity(now);
             bg.fill[3] = base + (1.0 - base) * self.transparency_phase();
         }
         if self.page == Page::Appearance && self.wallpaper.editor.is_none() {

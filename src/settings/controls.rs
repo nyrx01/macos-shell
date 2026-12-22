@@ -397,6 +397,7 @@ impl Settings {
     pub fn appearance_animating(&self) -> bool {
         self.theme_motion.is_some()
             || self.material_motion.is_some()
+            || self.sidebar_fade.animating()
             || self
                 .toggle_visual
                 .as_ref()

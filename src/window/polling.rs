@@ -48,7 +48,8 @@ impl Preview {
         {
             if banner { 2_000_000 } else { 0 }
         } else if self.content.settings().is_some_and(|s| {
-            s.sound_animating()
+            s.glass_pending()
+                || s.sound_animating()
                 || s.scroll_animating()
                 || s.toggles_animating()
                 || s.notification_animating()

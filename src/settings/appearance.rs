@@ -1,7 +1,10 @@
 //! Theme selection, system preferences and glass previews.
 
 use super::controls::{GlassControl, glass_control, label, plate, row_label};
-use super::{ACCENT, FG, GROUP_FILL, SECONDARY, SIDEBAR_FILL, Settings, WINDOW_FILL, group_rect};
+use super::{
+    ACCENT, FG, GROUP_FILL, SECONDARY, SIDEBAR_FILL, SIDEBAR_OPACITY, Settings, WINDOW_FILL,
+    group_rect,
+};
 use crate::animation::{APPEARANCE_DURATION, Track};
 use crate::renderer::hierarchy::{LayerNode, Rect};
 use crate::renderer::theme::mix_rgba;
@@ -258,7 +261,12 @@ impl Settings {
             })
     }
     pub(crate) fn poll_appearance_animation(&mut self, now: Instant) -> bool {
-        let active = self.theme_motion.is_some() || self.material_motion.is_some();
+        let active = self.theme_motion.is_some()
+            || self.material_motion.is_some()
+            || self.sidebar_fade.animating();
+        if matches!(self.sidebar_fade, SidebarFade::Reveal(t) if t.sample(now).1) {
+            self.sidebar_fade = SidebarFade::Idle;
+        }
         for motion in [&mut self.theme_motion, &mut self.material_motion] {
             if motion.is_some_and(|track| track.sample(now).1) {
                 *motion = None;
@@ -393,7 +401,75 @@ pub(super) struct GlassJob {
     pub(super) worker: std::thread::JoinHandle<String>,
 }
 
+// Niri replaces the desktop blur in a single frame. Only the backing should
+// hide that change. Search, icons and text keep their normal paint order.
+#[derive(Default)]
+pub(super) enum SidebarFade {
+    #[default]
+    Idle,
+    Cover {
+        track: Track,
+        liquid: bool,
+    },
+    Covered,
+    Reveal(Track),
+}
+
+impl SidebarFade {
+    pub(super) fn animating(&self) -> bool {
+        matches!(self, Self::Cover { .. } | Self::Reveal(_))
+    }
+}
+
 impl Settings {
+    pub(super) fn sidebar_opacity(&self, now: Instant) -> f32 {
+        let liquid = self.material_phase(now);
+        let base = SIDEBAR_OPACITY * (1.0 - liquid) + 0.76 * liquid;
+        match self.sidebar_fade {
+            SidebarFade::Idle => base,
+            SidebarFade::Cover { track, .. } => track.sample(now).0,
+            SidebarFade::Covered => 1.0,
+            SidebarFade::Reveal(track) => 1.0 - (1.0 - base) * track.sample(now).0,
+        }
+    }
+
+    fn queue_glass(&mut self, liquid: bool, now: Instant) {
+        match &mut self.sidebar_fade {
+            SidebarFade::Cover { liquid: target, .. } => *target = liquid,
+            SidebarFade::Covered => self.request_system_glass(liquid),
+            SidebarFade::Idle | SidebarFade::Reveal(_) => {
+                self.sidebar_fade = SidebarFade::Cover {
+                    track: Track::new(self.sidebar_opacity(now), 1.0, now, APPEARANCE_DURATION / 2),
+                    liquid,
+                };
+            }
+        }
+    }
+
+    // Test the time from before rendering, not after a potentially slow
+    // present. An outdated surface must not release the pending write.
+    pub(crate) fn glass_frame_presented(&mut self, frame_start: Instant) {
+        if let SidebarFade::Cover { track, .. } = self.sidebar_fade
+            && track.sample(frame_start).1
+        {
+            self.start_covered_glass();
+        }
+    }
+
+    fn start_covered_glass(&mut self) {
+        if let SidebarFade::Cover { liquid, .. } = self.sidebar_fade {
+            self.sidebar_fade = SidebarFade::Covered;
+            self.request_system_glass(liquid);
+        }
+    }
+
+    fn reveal_sidebar(&mut self, now: Instant) {
+        if matches!(self.sidebar_fade, SidebarFade::Covered) {
+            self.sidebar_fade =
+                SidebarFade::Reveal(Track::new(0.0, 1.0, now, APPEARANCE_DURATION / 2));
+        }
+    }
+
     pub(super) fn change_material(&mut self, liquid: bool) {
         if self.glass_pending() && self.config.glass.liquid_glass_enabled == liquid {
             return;
@@ -403,10 +479,17 @@ impl Settings {
             self.status = Some(format!("Could not save Glass material: {e}"));
             return;
         }
-        self.transition_appearance(crate::config::Config::load(), Instant::now());
+        let config = crate::config::Config::load();
+        let changed = self.config.glass.liquid_glass_enabled != config.glass.liquid_glass_enabled;
+        let now = Instant::now();
+        self.transition_appearance(config, now);
         self.status = None;
         self.glass_status = Some("Applying glass style…".into());
-        self.request_system_glass(liquid);
+        if changed && std::env::var_os("NIRI_SOCKET").is_some() {
+            self.queue_glass(liquid, now);
+        } else {
+            self.request_system_glass(liquid);
+        }
     }
 
     pub(super) fn request_system_glass(&mut self, liquid: bool) {
@@ -419,14 +502,17 @@ impl Settings {
         match std::thread::Builder::new()
             .name("hks-glass".into())
             .spawn(move || match crate::system_glass::apply(liquid) {
+                Ok((_, false)) => {
+                    "Profile saved but not applied. Niri could not reload its configuration.".into()
+                }
                 Ok(_) if !liquid => "Frosted profile saved. Refraction off.".into(),
-                Ok(crate::system_glass::Backend::NiriLg) => {
+                Ok((crate::system_glass::Backend::NiriLg, _)) => {
                     "niri-lg launcher refraction profile saved.".into()
                 }
-                Ok(crate::system_glass::Backend::NiriGlass) => {
+                Ok((crate::system_glass::Backend::NiriGlass, _)) => {
                     "Niri-glass refraction profile saved.".into()
                 }
-                Ok(crate::system_glass::Backend::Stock) => {
+                Ok((crate::system_glass::Backend::Stock, _)) => {
                     "Saved with blur only. Check HKS_NIRI_BIN for refraction.".into()
                 }
                 Err(e) => format!("Shell saved. Niri profile unchanged ({e})"),
@@ -439,13 +525,14 @@ impl Settings {
                 })
             }
             Err(e) => {
-                self.glass_status = Some(format!("Shell saved. Niri profile unchanged ({e})"))
+                self.glass_status = Some(format!("Shell saved. Niri profile unchanged ({e})"));
+                self.reveal_sidebar(Instant::now());
             }
         }
     }
 
     pub fn glass_pending(&self) -> bool {
-        self.glass_job.is_some()
+        self.glass_job.is_some() || matches!(self.sidebar_fade, SidebarFade::Cover { .. })
     }
 
     pub fn poll_glass(&mut self) -> bool {
@@ -457,7 +544,7 @@ impl Settings {
             return false;
         }
         self.complete_glass_job();
-        self.page == super::Page::Appearance
+        self.page == super::Page::Appearance || self.sidebar_fade.animating()
     }
 
     fn complete_glass_job(&mut self) {
@@ -470,6 +557,7 @@ impl Settings {
             .unwrap_or_else(|_| "Glass helper stopped".into());
         if job.liquid == job.latest {
             self.glass_status = Some(status);
+            self.reveal_sidebar(Instant::now());
         } else {
             self.request_system_glass(job.latest);
         }
@@ -478,7 +566,8 @@ impl Settings {
     // Only wait after the window is destroyed. Finish the last requested style
     // even if the user closed Settings while the previous write was running.
     pub fn finish_glass(&mut self) {
-        while self.glass_pending() {
+        self.start_covered_glass();
+        while self.glass_job.is_some() {
             self.complete_glass_job();
         }
     }
@@ -626,6 +715,86 @@ impl Settings {
 #[cfg(test)]
 mod desktop_theme_tests {
     use super::*;
+
+    #[test]
+    fn desktop_blur_changes_only_behind_a_covered_sidebar() {
+        use super::super::{INITIAL, Page};
+        use crate::config::Config;
+
+        let config = |liquid| {
+            let mut cfg = Config::default();
+            cfg.glass.liquid_glass_enabled = liquid;
+            cfg
+        };
+        let half = APPEARANCE_DURATION / 2;
+        let start = Instant::now();
+        let alpha = |s: &Settings, now| {
+            let frame = s.scene_at(INITIAL, now);
+            assert_eq!(frame.children[0].panel.unwrap().fill[3], 1.0);
+            assert_eq!(frame.children[2].transform.opacity, 1.0);
+            frame.children[2].panel.unwrap().fill[3]
+        };
+        for liquid in [true, false] {
+            let mut s = Settings::new("test".into(), config(!liquid));
+            let from = alpha(&s, start);
+            s.transition_appearance(config(liquid), start);
+            s.queue_glass(liquid, start);
+            assert!(s.glass_pending());
+            assert_eq!(alpha(&s, start), from);
+            let mid = start + half / 2;
+            assert!((alpha(&s, mid) - (from + 1.0) / 2.0).abs() < 1e-6);
+            s.glass_frame_presented(mid);
+            assert!(s.glass_job.is_none());
+            assert_eq!(alpha(&s, start + half), 1.0);
+            // Simulate an existing worker so the test never edits the desktop.
+            s.glass_job = Some(GlassJob {
+                liquid,
+                latest: !liquid,
+                worker: std::thread::spawn(|| "done".into()),
+            });
+            s.glass_frame_presented(start + half);
+            assert_eq!(s.glass_job.as_ref().unwrap().latest, liquid);
+            s.page = Page::Network;
+            let loaded = start + APPEARANCE_DURATION * 3;
+            s.poll_appearance_animation(loaded);
+            assert!(!s.appearance_animating());
+            assert_eq!(alpha(&s, loaded), 1.0);
+            s.reveal_sidebar(loaded);
+            let target = if liquid { 0.76 } else { SIDEBAR_OPACITY };
+            assert_eq!(alpha(&s, loaded), 1.0);
+            assert!((alpha(&s, loaded + half / 2) - (target + 1.0) / 2.0).abs() < 1e-6);
+            s.poll_appearance_animation(loaded + half);
+            assert_eq!(alpha(&s, loaded + half), target);
+            assert!(!s.appearance_animating());
+            s.finish_glass();
+        }
+    }
+
+    #[test]
+    fn reversing_and_closing_before_a_covered_frame_keeps_only_the_last_request() {
+        let mut s = Settings::new("test".into(), Default::default());
+        let start = Instant::now();
+        s.sidebar_fade = SidebarFade::Covered;
+        s.reveal_sidebar(start);
+        let mid = start + APPEARANCE_DURATION / 4;
+        let before = s.sidebar_opacity(mid);
+        s.queue_glass(true, mid);
+        assert_eq!(s.sidebar_opacity(mid), before);
+        s.queue_glass(false, mid);
+        assert!(matches!(
+            s.sidebar_fade,
+            SidebarFade::Cover { liquid: false, .. }
+        ));
+        s.glass_job = Some(GlassJob {
+            liquid: false,
+            latest: true,
+            worker: std::thread::spawn(|| "finished".into()),
+        });
+        s.finish_glass();
+        assert!(!s.glass_pending());
+        assert_eq!(s.glass_status.as_deref(), Some("finished"));
+    }
+
     #[test]
     fn preview_rings_follow_the_palette_even_when_the_desktop_write_is_pending() {
         use super::super::{Hit, INITIAL, Page, UI_SCALE, layout};
