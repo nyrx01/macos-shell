@@ -152,9 +152,6 @@ fn run_frames(
             let context = gpu.configure(state);
             host.sync_geometry(state, &qh);
             if gpu.present(state, context, opacity, host.has_effect()) {
-                if let Some(settings) = state.content.settings_mut() {
-                    settings.glass_frame_presented(frame_start);
-                }
                 if state.content.settings().is_some()
                     && std::env::var_os("HKS_SETTINGS_PROFILE").is_some()
                 {

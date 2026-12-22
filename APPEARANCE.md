@@ -39,11 +39,9 @@ Current material tuning: the optical preview uses colored registration bands and
 
 In the full edition, choose **Settings → Appearance → System glass style**. The Clear–Tinted slider controls density separately. Switching styles clears the launcher opacity override. After upgrading, select the current style again to refresh the Niri profile and keep the override. Reduce transparency still takes precedence.
 
-Switching between Frosted and Liquid animates the buttons, preview, search field and navigation controls over 200 ms. The two local blur passes, refraction and edge lighting change continuously. A second click reverses the transition from its current state. Light and Dark have an independent transition, and dragging the density slider still updates the preview directly.
+Switching between Frosted and Liquid takes 200 ms. The buttons, preview, sidebar, search field and navigation controls share the same transition. The two blur passes, refraction and edge lighting change continuously. A second click reverses the transition from its current state. Light and Dark have an independent transition, and dragging the density slider still updates the preview directly.
 
-Niri changes desktop blur in one step. Settings fades the wallpaper behind the sidebar out over 100 ms before writing the new profile. After validation and installation, the worker asks Niri to reload its current config and waits for a new `ConfigLoaded` event. The wallpaper fades back in over 100 ms at the chosen opacity. The total time depends on validation and reload. The controls remain interactive throughout. If IPC is unavailable or times out, Settings restores the sidebar and leaves the saved profile for the normal file watcher. The last choice wins during rapid changes, including when Settings closes mid-transition.
-
-An open launcher blends its own tint, opacity and highlights. The sidebar transition only affects the Settings window. Other surfaces receive the compositor's normal blur change.
+An open launcher blends its own tint, opacity and highlights. Niri applies desktop blur and refraction separately when it reloads the validated profile. If you change styles while a profile is being saved, Settings applies the last choice after that write finishes.
 
 Both styles request a backdrop region matching the launcher contour. In Settings, glass controls sample previously painted content inside the window. Desktop refraction behind the launcher requires compositor support.
 
