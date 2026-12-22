@@ -333,12 +333,19 @@ pub(super) fn glass_control(
     liquid: f32,
 ) -> [LayerNode; 2] {
     use crate::renderer::theme::mix_rgba;
-    let mix = |frosted: f32, clear: f32| frosted * (1.0 - liquid) + clear * liquid;
+    let mix = |frosted: f32, refractive: f32| frosted * (1.0 - liquid) + refractive * liquid;
     let radius = rect.0[3] * 0.5;
     let density = level.min(100) as f32 / 100.0;
-    let tint = mix(0.20 + 0.52 * density, 0.04 + 0.16 * density);
+    // Keep the lens sharp as the tint builds. A darker neutral at the dense
+    // end also separates Tinted from Clear over a flat dark window.
+    let tint = mix(0.20 + 0.52 * density, 0.04 + 0.60 * density);
     let light = mix_rgba([1.0, 1.0, 1.0, tint], [0.85, 0.86, 0.88, tint], liquid);
-    let night = mix_rgba([0.29, 0.29, 0.32, tint], [0.17, 0.17, 0.19, tint], liquid);
+    let smoke = mix_rgba(
+        [0.17, 0.17, 0.19, tint],
+        [0.06, 0.065, 0.085, tint],
+        density,
+    );
+    let night = mix_rgba([0.29, 0.29, 0.32, tint], smoke, liquid);
     let mut glass = plate(rect, radius, mix_rgba(light, night, dark));
     glass.transition = 0.0;
     // Both blur passes decode this range. Zero is reserved for ordinary

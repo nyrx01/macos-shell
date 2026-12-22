@@ -56,6 +56,20 @@ fn modern_density_overrides_tinted_and_transparency_overrides_opacity() {
 }
 
 #[test]
+fn liquid_density_preserves_clear_and_respects_opacity_overrides() {
+    let mut cfg = Config::default();
+    cfg.glass.liquid_glass_enabled = true;
+    for (level, alpha) in [(0, 0.42), (50, 0.66), (100, 0.90)] {
+        cfg.glass.liquid_glass_level = Some(level);
+        assert!((cfg.glass_params().base_alpha - alpha).abs() < 1e-6);
+    }
+    cfg.glass.launcher_opacity = Some(52);
+    assert_eq!(cfg.glass_params().base_alpha, 0.52);
+    cfg.glass.reduce_transparency = true;
+    assert_eq!(cfg.glass_params().base_alpha, 1.0);
+}
+
+#[test]
 fn newer_shell_value_types_cannot_reset_launcher_fields() {
     let newer = LEGACY
         .replace("alert_volume = 19", "alert_volume = 'adaptive'")

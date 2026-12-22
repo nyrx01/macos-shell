@@ -18,7 +18,7 @@ An open launcher interpolates its palette and material on live reload. A newly o
 
 The sidebar Search and the shared Back/Forward capsule use an opt-in analytic glass material: translucent neutral tint, directional rim reflections, soft bevel lighting, and the existing compact control shadow. Focus keeps the accent ring. This material interpolates with the 200 ms theme transition. It does not sample or refract the desktop; the existing native sidebar backdrop blur remains independent and the right pane stays opaque. No other settings controls or launcher geometry are changed.
 
-Liquid Glass in Appearance offers Clear and Tinted, persisted as `glass.liquid_glass_tinted`. The two header controls share this preset; Tinted also increases default launcher opacity, unless explicitly overridden in Launcher. Settings glass samples a GPU snapshot of already painted local layers, bends samples near the contour and softly filters the material. The snapshot is copied only in a padded region around each control. It does not contain desktop/compositor pixels. The search capsule is fixed above the scrolling account and category layer; clicks remain on the search field when content passes under it. Moving the density slider leaves the sidebar backing and native blur unchanged. Other applications are not affected by this material preference.
+The Clear–Tinted slider saves a level from 0 to 100 in `glass.liquid_glass_level`. Existing configurations with only `glass.liquid_glass_tinted = true` use level 100. The default level is 75. Settings glass samples a GPU snapshot of already painted local layers, bends samples near the contour and softly filters the material. The snapshot is copied only in a padded region around each control. It does not contain desktop/compositor pixels. The search capsule is fixed above the scrolling account and category layer; clicks remain on the search field when content passes under it. Moving the density slider leaves the sidebar backing and native blur unchanged. Other applications are not affected by this material preference.
 
 Control refraction now uses a normalized 5×5 Gaussian-like backdrop filter, with 4.5 design-pixel sample spacing. Only already painted content is blurred; search text and navigation icons are composited afterward. Clear and Tinted retain their different tint opacity.
 
@@ -28,12 +28,16 @@ Settings glass revision separable-v2 uses separate GPU horizontal and vertical G
 
 The normal scrolling sidebar viewport has an 18 design-pixel soft top edge, composited as a smooth alpha ramp before the hard scissor. The isolated refractive search source does not use that fade. This avoids sharp cut-off fragments immediately below the capsule, without drawing outside the protected header.
 
-Appearance now uses a continuous Clear–Tinted material slider and a live GPU-rendered preview, showing the current wallpaper thumbnail when available, otherwise a built-in illustration. Changes update Settings immediately and write the shared material level during drag at most once per 40 ms, with a final commit on release. The launcher reloads its config through its existing loop. The shared level maps launcher alpha from 82% to 94%, and Settings control tint from 20% to 72%; explicitly moving this shared slider removes the old launcher-only opacity override. Reduce transparency still takes precedence. The sidebar no longer duplicates or fades categories: one scrolling scene is masked to the capsule opening plus the full viewport below, and the glass samples that scene in painter order.
+Dragging the slider updates the preview, Search and Back/Forward immediately. Settings saves at most once per 40 ms during a drag and commits the final level on release. Setting a new level clears a previous launcher opacity override. A subsequent manual Launcher opacity setting takes precedence until the next material or density change. Reduce Transparency still forces an opaque launcher.
+
+| Material | Settings tint at Clear | Settings tint at Tinted | Launcher opacity at Clear | Launcher opacity at Tinted |
+| --- | --- | --- | --- | --- |
+| Liquid Glass | 4% | 64% | 42% | 90% |
+| Frosted Glass | 20% | 72% | 46% | 94% |
+
+The preview uses colored bands and crossing lines. As Liquid Glass becomes denser, the bands darken in Dark mode and lighten in Light mode. The lens keeps the same edge displacement and blur radius across the slider range. The launcher retains its directional rim lighting in Liquid Glass.
 
 Current revision (appearance-sync-v3 / continuous-scroll-v3): the sidebar mask extrudes the upper half of the search capsule through the viewport instead of cutting moving glyphs at its lower arc. The launcher tracks config inode, size, ctime and mtime and reloads unconditionally on opening, before reattaching the retained renderer. HKS_APPEARANCE_DEBUG=1 logs the actual config path, theme, material level and resolved alpha/tint. Appearance also loads the existing wallpaper preview asynchronously without changing wallpapers. Installing a binary does not replace a running daemon; restart the daemon once after upgrading to this revision, then subsequent settings changes should be live.
-
-Current material tuning: the optical preview uses colored registration bands and crossing lines with a real refractive capsule, rather than a wallpaper or flat fill. The shared level now maps explicit launcher opacity from 46% to 94% and its analytic rim highlight from 0.22 to 0.08. The default retains 82% opacity (level 75), and the previous Tinted preset maps to 100. The launcher shader now consumes highlight_strength for directional rim lighting. Settings uses a stronger local displacement of up to 9 design pixels with an expanded sampling margin. Reduce transparency still overrides the launcher material and is reported in Appearance. A separate manual Launcher opacity can override density until the shared slider is moved. Neither the launcher shader nor the Wayland blur protocol samples or refracts compositor desktop pixels.
-
 
 ### Frosted and Liquid material profiles
 
@@ -67,8 +71,8 @@ hks-shell --settings
 On first use the helper backs up the regular Niri config file and appends an include for `hks-shell-system-glass.kdl`. A failed validation leaves the live Niri files untouched. The shell preference is still saved. hks-shell never installs or replaces the compositor.
 
 ### Liquid header optics refinement
-The Liquid search and navigation capsules now have a low-density near-neutral tint (4–20%), no idle outline, and a lighter external shadow. Dark mode uses a backing-like tint instead of an elevated grey fill. The shader removes the broad white sheen and computes a narrow directional glint and opposing lowlight from the luminance of the actual sampled local background. Both blur axes use 16% of the Frosted radius and the refraction bevel narrows according to the control height. Focus styling and painter-order scrolling remain unchanged. The Frosted shader and material values remain unchanged. This targets the supplied light macOS reference without assuming the dark theme has identical colors.
 
+The Liquid search and navigation capsules share the preview tint. The shader computes a narrow directional glint and opposing lowlight from the luminance of the sampled local background. Both blur axes use 16% of the Frosted radius. The refraction bevel narrows according to the control height, with up to 9 design pixels of displacement.
 
 ### Standalone Glass Lab
 

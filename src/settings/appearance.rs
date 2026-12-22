@@ -93,8 +93,16 @@ fn glass_material_preview(c: Rect, level: u32, phase: f32, liquid: f32) -> Layer
         "Liquid Glass"
     };
     let alpha = ((2.0 * liquid - 1.0).abs() * 255.0).round() as u8;
+    // The light tint brightens both bands under the caption. Switch to dark
+    // ink before the slider midpoint, keeping Clear and the dark theme white.
+    let ink = if liquid >= 0.5 {
+        crate::animation::smoothstep(25.0, 40.0, level as f32) * (1.0 - phase)
+    } else {
+        0.0
+    };
+    let color = crate::renderer::theme::mix_label([255, 255, 255, alpha], [24, 33, 40, alpha], ink);
     art.children
-        .push(row_label(lens.0, caption, 14.0, [255, 255, 255, alpha], 2));
+        .push(row_label(lens.0, caption, 14.0, color, 2));
     art
 }
 pub(super) fn theme_choice_rect(c: Rect, dark: bool) -> Rect {

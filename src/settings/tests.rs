@@ -210,7 +210,6 @@ fn navigation_capsule_has_independent_shadow_and_glass_material() {
     assert!(liquid.fill[3] < capsule.fill[3]);
     assert_eq!(liquid.outline[3], 0.0);
     assert_eq!(liquid.outline_width, 0.0);
-    assert!(nav(100, 1.0)[1].panel.unwrap().fill[3] <= 0.20);
     let focused_liquid = glass_control(rect, GlassControl::Search { focused: true }, 75, 0.0, 1.0)
         [1]
     .panel
@@ -725,6 +724,37 @@ fn pending_glass_accepts_reversals_and_keeps_page_status_local() {
         s.active_hit(INITIAL, position),
         Some(Hit::GlassMaterial(true))
     );
+}
+
+#[test]
+fn liquid_density_updates_the_preview_and_both_headers_during_drag() {
+    use crate::renderer::hierarchy::CompositeCommand;
+    use crate::renderer::theme::Theme;
+    let mut s = fixture();
+    s.page = Page::Appearance;
+    s.config.glass.liquid_glass_enabled = true;
+    let bounds = Rect([0.0, 0.0, INITIAL[0] as f32, INITIAL[1] as f32]);
+    for theme in [Theme::Light, Theme::Dark] {
+        s.config.theme = theme;
+        for (level, expected) in [(0, 0.04), (50, 0.34), (100, 0.64)] {
+            s.glass_drag = Some((level, std::time::Instant::now()));
+            let frame = s.scene(INITIAL);
+            assert_eq!(frame.children[2].panel.unwrap().fill[3], 0.76);
+            let lenses: Vec<_> = frame
+                .composition(bounds)
+                .into_iter()
+                .filter_map(|cmd| match cmd {
+                    CompositeCommand::Draw(p, _) if p.panel.glass > 0.0 => Some(p.panel),
+                    _ => None,
+                })
+                .collect();
+            assert_eq!(lenses.len(), 3);
+            for lens in lenses {
+                assert!((lens.fill[3] - expected).abs() < 1e-6);
+                assert_eq!(lens.glass, 0.88);
+            }
+        }
+    }
 }
 
 #[test]

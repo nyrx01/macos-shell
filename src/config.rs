@@ -310,7 +310,7 @@ impl Config {
         params.highlight_strength = 0.0;
         if self.glass.liquid_glass_enabled {
             // Keep text readable over detailed backgrounds even with light blur.
-            params.base_alpha = 0.42 + 0.36 * density;
+            params.base_alpha = 0.42 + 0.48 * density;
             params.highlight_strength = 0.26 - 0.12 * density;
         }
         if let Some(value) = self.glass.launcher_opacity {
