@@ -17,6 +17,10 @@ use wayland_protocols::wp::fractional_scale::v1::client::{
     wp_fractional_scale_manager_v1, wp_fractional_scale_v1,
 };
 use wayland_protocols::wp::viewporter::client::{wp_viewport, wp_viewporter};
+use wayland_protocols::xdg::decoration::zv1::client::{
+    zxdg_decoration_manager_v1::ZxdgDecorationManagerV1,
+    zxdg_toplevel_decoration_v1::{self, ZxdgToplevelDecorationV1},
+};
 use wayland_protocols::xdg::shell::client::{xdg_surface, xdg_toplevel, xdg_wm_base};
 
 impl Preview {
@@ -195,6 +199,23 @@ impl Dispatch<wl_surface::WlSurface, ()> for Preview {
 delegate_noop!(Preview: ignore wp_viewporter::WpViewporter);
 delegate_noop!(Preview: ignore wp_viewport::WpViewport);
 delegate_noop!(Preview: ignore wp_fractional_scale_manager_v1::WpFractionalScaleManagerV1);
+delegate_noop!(Preview: ignore ZxdgDecorationManagerV1);
+impl Dispatch<ZxdgToplevelDecorationV1, ()> for Preview {
+    fn event(
+        _: &mut Self,
+        _: &ZxdgToplevelDecorationV1,
+        e: zxdg_toplevel_decoration_v1::Event,
+        _: &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+        // Settings draws no frame in either mode. The following xdg_surface
+        // configure acknowledges the compositor's choice, including a refusal.
+        if let zxdg_toplevel_decoration_v1::Event::Configure { mode } = e {
+            log::debug!("event=settings_decoration mode={mode:?}");
+        }
+    }
+}
 impl Dispatch<xdg_wm_base::XdgWmBase, ()> for Preview {
     fn event(
         _: &mut Self,

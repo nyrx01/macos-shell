@@ -15,7 +15,19 @@ use wayland_protocols::wp::fractional_scale::v1::client::{
     wp_fractional_scale_manager_v1, wp_fractional_scale_v1,
 };
 use wayland_protocols::wp::viewporter::client::{wp_viewport, wp_viewporter};
+use wayland_protocols::xdg::decoration::zv1::client::{
+    zxdg_decoration_manager_v1::ZxdgDecorationManagerV1,
+    zxdg_toplevel_decoration_v1::{Mode, ZxdgToplevelDecorationV1},
+};
 use wayland_protocols::xdg::shell::client::{xdg_surface, xdg_toplevel, xdg_wm_base};
+
+fn use_niri_decorations(role: WindowRole, socket: Option<&std::ffi::OsStr>, desktop: &str) -> bool {
+    role == WindowRole::SettingsToplevel
+        && (socket.is_some_and(|path| !path.is_empty())
+            || desktop
+                .split(':')
+                .any(|name| name.eq_ignore_ascii_case("niri")))
+}
 
 pub(super) struct Host {
     pub(super) compositor: wl_compositor::WlCompositor,
@@ -25,6 +37,7 @@ pub(super) struct Host {
     pub(super) bg_manager: Option<bg::ExtBackgroundEffectManagerV1>,
     pub(super) xdg: Option<xdg_surface::XdgSurface>,
     top: Option<xdg_toplevel::XdgToplevel>,
+    decoration: Option<ZxdgToplevelDecorationV1>,
     pub(super) regions: super::regions::Regions,
     _seat: Option<wl_seat::WlSeat>,
 }
@@ -92,6 +105,25 @@ impl Host {
                 top.set_max_size(spec.initial[0] as i32, spec.initial[1] as i32);
             }
         }
+        // Niri can paint the active/inactive border behind the translucent
+        // sidebar unless we negotiate server decorations before the first commit.
+        let decoration = top.as_ref().and_then(|top| {
+            if !use_niri_decorations(
+                spec.role,
+                std::env::var_os("NIRI_SOCKET").as_deref(),
+                &std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default(),
+            ) {
+                return None;
+            }
+            let Ok(manager) = globals.bind::<ZxdgDecorationManagerV1, _, _>(qh, 1..=1, ()) else {
+                log::debug!("event=settings_decoration mode=unavailable");
+                return None;
+            };
+            let decoration = manager.get_toplevel_decoration(top, qh, ());
+            decoration.set_mode(Mode::ServerSide);
+            manager.destroy();
+            Some(decoration)
+        });
         let layer = layer_shell.as_ref().map(|shell| {
             let layer = shell.create_layer_surface(
                 qh,
@@ -187,6 +219,7 @@ impl Host {
                 bg_manager,
                 xdg,
                 top,
+                decoration,
                 regions: Default::default(),
                 _seat,
             },
@@ -213,6 +246,9 @@ impl Host {
             keyboard.release();
         }
         self.viewport.destroy();
+        if let Some(decoration) = self.decoration {
+            decoration.destroy();
+        }
         if let Some(top) = self.top {
             top.destroy();
         }
@@ -231,5 +267,29 @@ impl Host {
         if let Some(settings) = state.content.settings_mut() {
             settings.finish_glass();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_settings_in_niri_request_server_decorations() {
+        let settings = WindowRole::SettingsToplevel;
+        let socket = Some(std::ffi::OsStr::new("/run/user/1000/niri.sock"));
+        assert!(use_niri_decorations(settings, socket, ""));
+        assert!(use_niri_decorations(settings, None, "X-NiriSession:Niri"));
+        assert!(!use_niri_decorations(settings, None, "KDE"));
+        assert!(!use_niri_decorations(
+            settings,
+            Some("".as_ref()),
+            "not-niri"
+        ));
+        assert!(!use_niri_decorations(
+            WindowRole::Notification,
+            socket,
+            "niri"
+        ));
     }
 }

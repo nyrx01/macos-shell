@@ -7,7 +7,7 @@ license = "MIT"
 
 [features]
 default = ["full"]
-full = ["dep:serde_json"]
+full = ["dep:serde_json", "wayland-protocols/unstable"]
 # Build a standalone launcher without compiling shell components.
 launcher-only = []
 # Development-only preview windows. Launcher-only always takes precedence.
