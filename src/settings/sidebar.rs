@@ -1,6 +1,6 @@
 //! Sidebar layout, search glass and header navigation controls.
 
-use super::controls::{glass_control, label, plate, search_label};
+use super::controls::{GlassControl, glass_control, label, plate, search_label};
 use super::{
     ACCENT, CATEGORY_GAP, CATEGORY_GROUP_GAP, CATEGORY_GROUP_STARTS, CATEGORY_H, FG, Hit, PAGES,
     Page, SECONDARY, SIDEBAR_FILL, Settings, group_rect, padded_scroll_limit,
@@ -150,43 +150,6 @@ pub(super) fn sidebar_search_view(rect: Rect, clip: Rect, categories: LayerNode)
         ..Default::default()
     }
 }
-pub(super) fn search_glass_surface(
-    rect: Rect,
-    focused: bool,
-    level: u32,
-    liquid: bool,
-) -> [LayerNode; 2] {
-    glass_control(rect, focused, level, liquid)
-}
-pub(super) fn nav_surface(rect: Rect, level: u32, liquid: bool) -> [LayerNode; 2] {
-    glass_control(rect, false, level, liquid)
-}
-// Keep the glass material itself unchanged. The dark rim is painted by the
-// existing outline pass; light controls get a modestly stronger soft shadow.
-// Use the same animated theme phase as the rest of the settings scene.
-pub(super) fn liquid_control_appearance(
-    mut nodes: [LayerNode; 2],
-    phase: f32,
-    liquid: bool,
-) -> [LayerNode; 2] {
-    if !liquid {
-        return nodes;
-    }
-    let dark = phase.clamp(0.0, 1.0);
-    if let Some(shadow) = nodes[0].panel.as_mut() {
-        shadow.fill[3] = 0.012 + 0.012 * (1.0 - dark);
-        shadow.shadow_softness = 7.0 + 2.0 * (1.0 - dark);
-    }
-    if let Some(glass) = nodes[1].panel.as_mut() {
-        // Preserve the accent-colored keyboard focus ring.
-        if glass.outline_width == 0.0 {
-            glass.outline = [1.0, 1.0, 1.0, 0.07 * dark];
-            glass.outline_width = dark;
-        }
-    }
-    nodes
-}
-
 pub(super) fn nav_hover(capsule: Rect, half: Rect) -> LayerNode {
     let [x, y, w, h] = capsule.0;
     let inset = 0.8;
@@ -248,7 +211,7 @@ fn sidebar_surface(rect: Rect) -> LayerNode {
 }
 
 impl Settings {
-    pub(super) fn sidebar_scene(&self, side: Rect, phase: f32, liquid: bool) -> LayerNode {
+    pub(super) fn sidebar_scene(&self, side: Rect, phase: f32, liquid: f32) -> LayerNode {
         let mut sidebar = sidebar_surface(side);
         let [sx, sy, sw, _] = side.0;
         let view = sidebar_view(side);
@@ -343,8 +306,12 @@ impl Settings {
         }
 
         let [x, y, _, _h] = search.0;
-        let [shadow, glass] = liquid_control_appearance(
-            search_glass_surface(search, self.search_focused, self.material_level(), liquid),
+        let [shadow, glass] = glass_control(
+            search,
+            GlassControl::Search {
+                focused: self.search_focused,
+            },
+            self.material_level(),
             phase,
             liquid,
         );

@@ -45,6 +45,7 @@ pub(super) struct LiveConfig {
     // Loaded from config at startup.
     pub(super) glass_params: GlassParams,
     pub(super) reduced: bool,
+    pub(super) liquid: bool,
     pub(super) appearance: Option<(Instant, GlassParams)>,
     pub(super) surface_width: i32,
     /// Vertical placement: 0.0 = top, 0.5 = centered.
@@ -55,7 +56,7 @@ pub(super) struct LiveConfig {
 }
 
 impl LiveConfig {
-    // Animate only a visible theme or accessibility change. An opacity drag
+    // Animate visible theme, glass style and transparency changes. An opacity drag
     // remains direct, and an unrelated config write keeps the original clock.
     pub(super) fn update_appearance(
         &mut self,
@@ -65,13 +66,18 @@ impl LiveConfig {
     ) -> GlassParams {
         let target = config.glass_params();
         let reduced = config.glass.reduce_transparency;
+        let liquid = config.glass.liquid_glass_enabled;
         if !visible {
             self.appearance = None;
-        } else if self.reduced != reduced || self.glass_params.palette != target.palette {
+        } else if self.reduced != reduced
+            || self.liquid != liquid
+            || self.glass_params.palette != target.palette
+        {
             self.appearance = Some((now, self.sample_appearance(now)));
         }
         self.glass_params = target;
         self.reduced = reduced;
+        self.liquid = liquid;
         self.sample_appearance(now)
     }
 
@@ -398,6 +404,7 @@ mod appearance_tests {
         let mut live = LiveConfig {
             glass_params: light,
             reduced: false,
+            liquid: true,
             appearance: None,
             surface_width: config.launcher_width(),
             vertical_anchor: config.vertical_anchor(),
@@ -441,6 +448,25 @@ mod appearance_tests {
             live.update_appearance(&config, false, mid + duration)
                 .palette,
             dark.palette
+        );
+        assert!(live.appearance.is_none());
+
+        // A style-only reload must blend both the rim and the material.
+        let switch = mid + duration * 2;
+        let before = live.glass_params;
+        config.glass.liquid_glass_enabled = false;
+        config.glass.launcher_opacity = None;
+        let frosted = config.glass_params();
+        assert_eq!(
+            live.update_appearance(&config, true, switch).base_alpha,
+            before.base_alpha
+        );
+        let half = live.sample_appearance(switch + duration / 2);
+        assert_eq!(half.highlight_strength, before.highlight_strength * 0.5);
+        assert!((half.base_alpha - (before.base_alpha + frosted.base_alpha) * 0.5).abs() < 1e-6);
+        assert_eq!(
+            live.sample_appearance(switch + duration).base_alpha,
+            frosted.base_alpha
         );
         assert!(live.appearance.is_none());
     }

@@ -1,11 +1,8 @@
 //! Assemble the page, sidebar and background in their original paint order.
 
 use super::appearance::theme_preview;
-use super::controls::{label, plate};
-use super::sidebar::{
-    liquid_control_appearance, nav_arrow, nav_divider, nav_hover, nav_rect, nav_surface,
-    sidebar_backing,
-};
+use super::controls::{GlassControl, glass_control, label, plate};
+use super::sidebar::{nav_arrow, nav_divider, nav_hover, nav_rect, sidebar_backing};
 use super::sound::sound_content;
 use super::{
     BACKING_OVERLAP, CORNER_RADIUS, FG, Hit, Page, SECONDARY, SIDEBAR_OPACITY, SOUND_SCALE,
@@ -41,11 +38,15 @@ pub fn sidebar_blur_regions(size: [u32; 2], window: &[[i32; 4]]) -> Vec<[i32; 4]
 
 impl Settings {
     pub fn scene(&self, size: [u32; 2]) -> LayerNode {
+        self.scene_at(size, std::time::Instant::now())
+    }
+
+    pub(super) fn scene_at(&self, size: [u32; 2], now: std::time::Instant) -> LayerNode {
         let Some(l) = layout(size) else {
             return LayerNode::default();
         };
-        let phase = self.theme_phase(std::time::Instant::now());
-        let liquid = self.config.glass.liquid_glass_enabled;
+        let phase = self.theme_phase(now);
+        let liquid = self.material_phase(now);
         let sidebar = self.sidebar_scene(l.sidebar, phase, liquid);
 
         // The root backing supplies the content color. Keep controls opaque.
@@ -58,8 +59,10 @@ impl Settings {
         let back = nav_rect(l.content, false);
         let forward = nav_rect(l.content, true);
         let nav = Rect([back.0[0], back.0[1], 60.0, 32.0]);
-        content.children.extend(liquid_control_appearance(
-            nav_surface(nav, self.material_level(), liquid),
+        content.children.extend(glass_control(
+            nav,
+            GlassControl::Navigation,
+            self.material_level(),
             phase,
             liquid,
         ));
@@ -91,7 +94,7 @@ impl Settings {
             Page::Wifi => self.wifi_scene(&mut content, l.content),
             Page::General => self.general_scene(&mut content, l.content),
             Page::Launcher => self.launcher_scene(&mut content, l.content),
-            Page::Appearance => self.appearance_scene(&mut content, l.content),
+            Page::Appearance => self.appearance_scene(&mut content, l.content, phase, liquid),
             Page::Displays => self.display_scene(&mut content, l.content),
             Page::Notifications => self.notification_scene(&mut content, l.content),
             Page::Focus => self.focus_scene(&mut content, l.content),
@@ -155,7 +158,7 @@ impl Settings {
         // Set only the sidebar backing alpha after palette conversion.
         // Keep sidebar labels, icons, controls and right pane fully opaque.
         if let Some(bg) = root.children[2].panel.as_mut() {
-            let base = if liquid { 0.76 } else { SIDEBAR_OPACITY };
+            let base = SIDEBAR_OPACITY * (1.0 - liquid) + 0.76 * liquid;
             bg.fill[3] = base + (1.0 - base) * self.transparency_phase();
         }
         if self.page == Page::Appearance && self.wallpaper.editor.is_none() {

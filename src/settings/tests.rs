@@ -4,16 +4,15 @@ use super::appearance::{
     glass_density_at, glass_density_rect, glass_material_rect, glass_preview_rect,
     theme_choice_rect,
 };
-use super::controls::{group_row, search_label, toggle_rect};
+use super::controls::{GlassControl, glass_control, group_row, search_label, toggle_rect};
 use super::general::{GENERAL_LINKS, config_rect, general_link};
 use super::input::hit;
 use super::launcher::position_rect;
 use super::scene::{content_backing, sidebar_blur_regions, window_regions};
 use super::sidebar::{
-    category_rows, category_top, filtered_pages, filtered_top, liquid_control_appearance,
-    nav_arrow, nav_divider, nav_hover, nav_rect, nav_surface, scroll_limit, search_glass_surface,
-    search_rect, sidebar_backing, sidebar_hit_view, sidebar_scroll_clip, sidebar_scrollbar,
-    sidebar_search_view, sidebar_view,
+    category_rows, category_top, filtered_pages, filtered_top, nav_arrow, nav_divider, nav_hover,
+    nav_rect, scroll_limit, search_rect, sidebar_backing, sidebar_hit_view, sidebar_scroll_clip,
+    sidebar_scrollbar, sidebar_search_view, sidebar_view,
 };
 use super::wallpaper::{wallpaper_card, wallpaper_cols, wallpaper_limit, wallpaper_view};
 use super::{
@@ -166,18 +165,28 @@ fn scaled_ui_matches_pointer_and_rendered_geometry() {
 fn liquid_header_controls_have_theme_specific_edges() {
     let l = layout(INITIAL).unwrap();
     let rect = search_rect(l.sidebar);
-    let light = liquid_control_appearance(search_glass_surface(rect, false, 0, true), 0.0, true);
-    let dark = liquid_control_appearance(search_glass_surface(rect, false, 0, true), 1.0, true);
+    let search =
+        |focused, phase| glass_control(rect, GlassControl::Search { focused }, 0, phase, 1.0);
+    let light = search(false, 0.0);
+    let dark = search(false, 1.0);
     assert_eq!(light[0].panel.unwrap().fill[3], 0.024);
     assert_eq!(light[0].panel.unwrap().shadow_softness, 9.0);
     assert_eq!(dark[0].panel.unwrap().fill[3], 0.012);
     assert_eq!(dark[1].panel.unwrap().outline, [1.0, 1.0, 1.0, 0.07]);
     assert_eq!(dark[1].panel.unwrap().outline_width, 1.0);
     assert_eq!(light[1].panel.unwrap().outline_width, 0.0);
-    assert_eq!(dark[1].panel.unwrap().fill, light[1].panel.unwrap().fill);
-    let focused = liquid_control_appearance(search_glass_surface(rect, true, 0, true), 1.0, true);
+    // Both palettes are now resolved in the control before scene traversal.
+    let day = light[1].panel.unwrap().fill;
+    let night = dark[1].panel.unwrap().fill;
+    assert_eq!(day, [0.85, 0.86, 0.88, 0.04]);
+    assert_eq!(night, [0.17, 0.17, 0.19, 0.04]);
+    assert_eq!(
+        search(false, 0.5)[1].panel.unwrap().fill,
+        crate::renderer::theme::mix_rgba(day, night, 0.5)
+    );
+    let focused = search(true, 1.0);
     assert_eq!(focused[1].panel.unwrap().outline, ACCENT);
-    let frosted = liquid_control_appearance(nav_surface(rect, 0, false), 1.0, false);
+    let frosted = glass_control(rect, GlassControl::Navigation, 0, 0.0, 0.0);
     assert_eq!(frosted[0].panel.unwrap().fill[3], 0.022);
     assert_eq!(frosted[1].panel.unwrap().outline, [0.0, 0.0, 0.0, 0.12]);
 }
@@ -186,7 +195,8 @@ fn navigation_capsule_has_independent_shadow_and_glass_material() {
     let l = layout(INITIAL).unwrap();
     let r = nav_rect(l.content, false);
     let rect = Rect([r.0[0], r.0[1], 60.0, 32.0]);
-    let nodes = nav_surface(rect, 0, false);
+    let nav = |level, liquid| glass_control(rect, GlassControl::Navigation, level, 0.0, liquid);
+    let nodes = nav(0, 0.0);
     let shadow = nodes[0].panel.unwrap();
     let capsule = nodes[1].panel.unwrap();
     assert_eq!(shadow.shadow_softness, 12.0);
@@ -195,21 +205,24 @@ fn navigation_capsule_has_independent_shadow_and_glass_material() {
     assert_eq!(capsule.outline, [0.0, 0.0, 0.0, 0.12]);
     assert_eq!(capsule.outline_width, 0.7);
     assert_eq!(capsule.glass, 0.35);
-    let liquid = nav_surface(rect, 0, true)[1].panel.unwrap();
+    let liquid = nav(0, 1.0)[1].panel.unwrap();
     assert_eq!(liquid.glass, 0.88);
     assert!(liquid.fill[3] < capsule.fill[3]);
-    assert_eq!(liquid.outline, [0.0; 4]);
+    assert_eq!(liquid.outline[3], 0.0);
     assert_eq!(liquid.outline_width, 0.0);
-    assert!(nav_surface(rect, 100, true)[1].panel.unwrap().fill[3] <= 0.20);
-    let focused_liquid = search_glass_surface(rect, true, 75, true)[1].panel.unwrap();
+    assert!(nav(100, 1.0)[1].panel.unwrap().fill[3] <= 0.20);
+    let focused_liquid = glass_control(rect, GlassControl::Search { focused: true }, 75, 0.0, 1.0)
+        [1]
+    .panel
+    .unwrap();
     assert_eq!(focused_liquid.outline, ACCENT);
     assert_eq!(focused_liquid.outline_width, 1.0);
     assert_eq!(capsule.fill[3], 0.20);
-    assert!((nav_surface(rect, 100, false)[1].panel.unwrap().fill[3] - 0.72).abs() < 0.00001);
+    assert!((nav(100, 0.0)[1].panel.unwrap().fill[3] - 0.72).abs() < 0.00001);
     assert_eq!(shadow.glass, 0.0);
     let search = search_rect(l.sidebar);
     for focused in [false, true] {
-        let field = search_glass_surface(search, focused, 0, false)[1]
+        let field = glass_control(search, GlassControl::Search { focused }, 0, 0.0, 0.0)[1]
             .panel
             .unwrap();
         assert_eq!(field.rect, search.0);
@@ -673,7 +686,7 @@ fn shared_scroll_padding_scales_with_viewport() {
 }
 
 #[test]
-fn pending_glass_blocks_only_material_buttons_and_keeps_page_status_local() {
+fn pending_glass_accepts_reversals_and_keeps_page_status_local() {
     let mut s = fixture();
     s.page = Page::Appearance;
     let [x, y, w, h] = glass_material_rect(layout(INITIAL).unwrap().content, true).0;
@@ -683,11 +696,23 @@ fn pending_glass_blocks_only_material_buttons_and_keeps_page_status_local() {
         Some(Hit::GlassMaterial(true))
     );
     let (release, wait) = std::sync::mpsc::channel();
-    s.glass_job = Some(std::thread::spawn(move || wait.recv().unwrap()));
+    s.glass_job = Some(super::appearance::GlassJob {
+        liquid: false,
+        latest: false,
+        worker: std::thread::spawn(move || wait.recv().unwrap()),
+    });
     assert!(s.glass_pending());
-    assert_eq!(s.active_hit(INITIAL, position), None);
+    assert_eq!(
+        s.active_hit(INITIAL, position),
+        Some(Hit::GlassMaterial(true))
+    );
     assert!(!s.poll_glass());
-    s.change_material(true);
+    // Returning to the in-flight choice coalesces the queued write.
+    s.request_system_glass(true);
+    assert!(s.glass_job.as_ref().unwrap().latest);
+    s.request_system_glass(false);
+    assert!(!s.glass_job.as_ref().unwrap().latest);
+    assert!(!s.poll_glass());
     s.page = Page::General;
     s.status = Some("other settings".into());
     release.send("done".into()).unwrap();
@@ -700,6 +725,84 @@ fn pending_glass_blocks_only_material_buttons_and_keeps_page_status_local() {
         s.active_hit(INITIAL, position),
         Some(Hit::GlassMaterial(true))
     );
+}
+
+#[test]
+fn material_animates_preview_header_selection_and_sidebar_on_one_clock() {
+    use crate::animation::APPEARANCE_DURATION as duration;
+    use crate::config::Config;
+    use crate::renderer::theme::Theme;
+    let start = std::time::Instant::now();
+    let mid = start + duration / 2;
+    for theme in [Theme::Light, Theme::Dark] {
+        let config = |liquid| {
+            let mut cfg = Config {
+                theme,
+                ..Default::default()
+            };
+            cfg.glass.liquid_glass_enabled = liquid;
+            cfg
+        };
+        let mut s = Settings::new("test".into(), config(false));
+        s.page = Page::Appearance;
+        s.transition_appearance(config(true), start);
+        assert!(s.appearance_animating());
+        let area = layout(INITIAL).unwrap().content;
+        for (now, phase) in [(start, 0.0), (mid, 0.5), (start + duration, 1.0)] {
+            let frame = s.scene_at(INITIAL, now);
+            let page = &frame.children[1];
+            let sidebar = &frame.children[2];
+            let alpha = sidebar.panel.unwrap().fill[3];
+            assert!((alpha - (SIDEBAR_OPACITY * (1.0 - phase) + 0.76 * phase)).abs() < 1e-6);
+            let find_panel = |rect: Rect| {
+                page.children
+                    .iter()
+                    .filter_map(|n| n.panel)
+                    .find(|p| p.rect == rect.0)
+                    .unwrap()
+            };
+            for choice in [false, true] {
+                let button = find_panel(glass_material_rect(area, choice));
+                let selected = if choice { phase } else { 1.0 - phase };
+                assert_eq!(button.outline[3], ACCENT[3] * selected);
+            }
+            let preview = page
+                .children
+                .iter()
+                .find(|n| {
+                    n.panel
+                        .is_some_and(|p| p.rect == glass_preview_rect(area).0)
+                })
+                .unwrap();
+            for node in [preview, page, sidebar] {
+                let panel = node
+                    .children
+                    .iter()
+                    .filter_map(|n| n.panel)
+                    .find(|p| p.glass > 0.0)
+                    .unwrap();
+                assert!((panel.glass - (0.35 + 0.53 * phase)).abs() < 1e-6);
+            }
+            let caption = preview.children.last().unwrap().label.as_ref().unwrap();
+            assert_eq!(caption.color[3], if phase == 0.5 { 0 } else { 255 });
+        }
+        // Reversing does not disturb an independent Light/Dark track.
+        let mut reversed = config(false);
+        reversed.theme = if theme == Theme::Light {
+            Theme::Dark
+        } else {
+            Theme::Light
+        };
+        s.transition_appearance(reversed, mid);
+        assert_eq!(s.material_phase(mid), 0.5);
+        assert_eq!(s.material_phase(start + duration), 0.0);
+        assert_eq!(s.theme_phase(start + duration), 0.5);
+        assert!(s.poll_appearance_animation(start + duration));
+        assert!(s.appearance_animating());
+        assert!(s.poll_appearance_animation(mid + duration));
+        assert!(!s.appearance_animating());
+        assert!(!s.poll_appearance_animation(mid + duration));
+    }
 }
 
 #[test]

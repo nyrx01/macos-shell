@@ -231,6 +231,7 @@ impl App {
             config: LiveConfig {
                 glass_params: config.glass_params(),
                 reduced: config.glass.reduce_transparency,
+                liquid: config.glass.liquid_glass_enabled,
                 appearance: None,
                 surface_width: config.launcher_width(),
                 vertical_anchor: config.vertical_anchor(),

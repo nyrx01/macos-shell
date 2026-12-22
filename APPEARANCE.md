@@ -8,7 +8,7 @@ Launcher-specific controls now live in Settings → Launcher. The Launcher opaci
 
 Existing image artwork is not inverted. Automatic scheduled theme switching is not implemented.
 
-Appearance presents fixed light and dark miniature previews. Both use the same system theme action. Settings uses one rounded window with a 90% opaque sidebar backing, a fully opaque content backing, and no sidebar divider or edge shadow. Controls remain fully opaque; the Wayland surface no longer advertises a fully opaque interior.
+Appearance presents fixed light and dark miniature previews. Both use the same system theme action. Settings uses one rounded window with a sidebar backing that is 90% opaque in Frosted and 76% in Liquid, a fully opaque content backing, and no sidebar divider or edge shadow. Controls remain fully opaque; the Wayland surface no longer advertises a fully opaque interior.
 
 Settings requests native compositor backdrop blur exclusively beneath the translucent sidebar via ext-background-effect-v1. The rounded blur region follows the sidebar on resize; the right pane and foreground controls stay opaque. Compositors without the protocol retain transparency without blur.
 
@@ -18,7 +18,7 @@ An open launcher interpolates its palette and material on live reload. A newly o
 
 The sidebar Search and the shared Back/Forward capsule use an opt-in analytic glass material: translucent neutral tint, directional rim reflections, soft bevel lighting, and the existing compact control shadow. Focus keeps the accent ring. This material interpolates with the 200 ms theme transition. It does not sample or refract the desktop; the existing native sidebar backdrop blur remains independent and the right pane stays opaque. No other settings controls or launcher geometry are changed.
 
-Liquid Glass in Appearance offers Clear and Tinted, persisted as `glass.liquid_glass_tinted`. The two header controls share this preset; Tinted also increases default launcher opacity, unless explicitly overridden in Launcher. Settings glass samples a GPU snapshot of already painted local layers, bends samples near the contour and softly filters the material. The snapshot is copied only in a padded region around each control. It does not contain desktop/compositor pixels. The search capsule is fixed above the scrolling account and category layer; clicks remain on the search field when content passes under it. Sidebar native blur and its 90% backing remain unchanged. Other applications are not affected by this material preference.
+Liquid Glass in Appearance offers Clear and Tinted, persisted as `glass.liquid_glass_tinted`. The two header controls share this preset; Tinted also increases default launcher opacity, unless explicitly overridden in Launcher. Settings glass samples a GPU snapshot of already painted local layers, bends samples near the contour and softly filters the material. The snapshot is copied only in a padded region around each control. It does not contain desktop/compositor pixels. The search capsule is fixed above the scrolling account and category layer; clicks remain on the search field when content passes under it. Moving the density slider leaves the sidebar backing and native blur unchanged. Other applications are not affected by this material preference.
 
 Control refraction now uses a normalized 5×5 Gaussian-like backdrop filter, with 4.5 design-pixel sample spacing. Only already painted content is blurred; search text and navigation icons are composited afterward. Clear and Tinted retain their different tint opacity.
 
@@ -38,6 +38,10 @@ Current material tuning: the optical preview uses colored registration bands and
 ### Frosted and Liquid material profiles
 
 In the full edition, choose **Settings → Appearance → System glass style**. The Clear–Tinted slider controls density separately. Switching styles clears the launcher opacity override. After upgrading, select the current style again to refresh the Niri profile and keep the override. Reduce transparency still takes precedence.
+
+Switching between Frosted and Liquid takes 200 ms. The buttons, preview, sidebar, search field and navigation controls share the same transition. The two blur passes, refraction and edge lighting change continuously. A second click reverses the transition from its current state. Light and Dark have an independent transition, and dragging the density slider still updates the preview directly.
+
+An open launcher blends its own tint, opacity and highlights. Niri applies desktop blur and refraction separately when it reloads the validated profile. If you change styles while a profile is being saved, Settings applies the last choice after that write finishes.
 
 Both styles request a backdrop region matching the launcher contour. In Settings, glass controls sample previously painted content inside the window. Desktop refraction behind the launcher requires compositor support.
 

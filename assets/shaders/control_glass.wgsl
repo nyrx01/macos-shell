@@ -86,18 +86,18 @@ fn shade_control(frag: vec4<f32>) -> vec4<f32> {
     // Frosted is strictly diffusion + tint. Liquid edge optics are evaluated
     // after sampling the real local backdrop, rather than painting a wide
     // white sheen across the whole control.
-    let liquid = u.raster.z > 0.6;
+    let liquid = clamp((u.raster.z - 0.35) / (0.88 - 0.35), 0.0, 1.0);
     // The local snapshot contains the previous painter-ordered layers.
     // Replace the covered pixels instead of blending a second copy of them.
     let scale = max(u.raster.w, 0.001);
     let depth = max(-d / scale, 0.0);
-    let blur_scale = select(1.0, 0.16, liquid);
+    let blur_scale = mix(1.0, 0.16, liquid);
     // Smooth displacement on the inside of the rim, exactly zero in Frosted.
     // The center stays stable; the bevel bends lines without shifting the
     // entire pane. Units are design pixels, independent of output scale.
     let bevel_width = clamp(u.rect.w / scale * 0.18, 3.0, 7.0);
     let lens = exp(-depth * depth / (bevel_width * bevel_width)) * smoothstep(0.0, 1.6, depth);
-    let refraction = select(0.0, 9.0, liquid);
+    let refraction = 9.0 * liquid;
     let displacement = normal * (refraction * scale * lens) * u.raster.xy / dims;
     let sample_uv = uv + displacement;
     // The horizontal pass has already convolved the original image.
@@ -114,7 +114,7 @@ fn shade_control(frag: vec4<f32>) -> vec4<f32> {
     let behind = mix(original,bent,coverage);
     let material = vec4<f32>(rgb,alpha) * clamp(u.style.y,0.0,1.0);
     var result = material + behind * (1.0 - material.a);
-    if (liquid && u.style.z < 0.5) {
+    if (liquid > 0.0 && u.style.z < 0.5) {
         // Evaluate the luminance of the actual refracted, blurred local scene.
         // Its texels are premultiplied; unpremultiply only for this estimate.
         let scene_rgb = mix(u.fill.rgb, bent.rgb / max(bent.a, 0.0001), clamp(bent.a, 0.0, 1.0));
@@ -127,7 +127,7 @@ fn shade_control(frag: vec4<f32>) -> vec4<f32> {
         let rim_pos = (depth - 0.55) / 0.60;
         let rim = exp(-rim_pos * rim_pos);
         let inner_edge = exp(-depth * depth / 5.0);
-        let strength = coverage * clamp(u.style.y,0.0,1.0);
+        let strength = liquid * coverage * clamp(u.style.y,0.0,1.0);
         let glint = clamp((rim * upper * mix(0.065,0.28,light_bg) + inner_edge * upper * 0.010) * strength, 0.0, 1.0);
         let shade = clamp((rim * lower * mix(0.025,0.095,light_bg) + inner_edge * lower * 0.012) * strength, 0.0, 1.0);
         // Composite the optical edge over the finished backdrop, not just

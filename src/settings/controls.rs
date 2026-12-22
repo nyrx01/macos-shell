@@ -316,50 +316,53 @@ pub(super) fn plate(rect: Rect, radius: f32, fill: [f32; 4]) -> Panel {
         glass: 0.0,
     }
 }
-// Compact glass material for the two header controls only. Use one
-// continuous capsule so the arrows do not have individual reflective edges.
-pub(super) fn glass_control(rect: Rect, focused: bool, level: u32, liquid: bool) -> [LayerNode; 2] {
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum GlassControl {
+    Preview,
+    Navigation,
+    Search { focused: bool },
+}
+
+// Resolve both axes here so the theme pass never switches material profiles
+// halfway through the blend. The navigation arrows share one capsule.
+pub(super) fn glass_control(
+    rect: Rect,
+    kind: GlassControl,
+    level: u32,
+    dark: f32,
+    liquid: f32,
+) -> [LayerNode; 2] {
+    use crate::renderer::theme::mix_rgba;
+    let mix = |frosted: f32, clear: f32| frosted * (1.0 - liquid) + clear * liquid;
     let radius = rect.0[3] * 0.5;
     let density = level.min(100) as f32 / 100.0;
-    // Liquid stays close to the backdrop instead of looking like a painted
-    // grey pill. Keep the existing Frosted tint curve unchanged.
-    let tint = if liquid {
-        0.04 + 0.16 * density
-    } else {
-        0.20 + 0.52 * density
-    };
-    let fill = if liquid {
-        [0.85, 0.86, 0.88, tint]
-    } else {
-        [1.0, 1.0, 1.0, tint]
-    };
-    let mut glass = plate(rect, radius, fill);
+    let tint = mix(0.20 + 0.52 * density, 0.04 + 0.16 * density);
+    let light = mix_rgba([1.0, 1.0, 1.0, tint], [0.85, 0.86, 0.88, tint], liquid);
+    let night = mix_rgba([0.29, 0.29, 0.32, tint], [0.17, 0.17, 0.19, tint], liquid);
+    let mut glass = plate(rect, radius, mix_rgba(light, night, dark));
     glass.transition = 0.0;
-    // Nonzero opts into the two-pass backdrop renderer. Values above 0.6
-    // select the Liquid optical path; Frosted performs only Gaussian blur.
-    glass.glass = if liquid { 0.88 } else { 0.35 };
-    // The Liquid contour is produced by the optical shader. Do not stack a
-    // uniform outline on top of it (the blue keyboard-focus ring is retained).
-    glass.outline = if focused {
-        ACCENT
-    } else if liquid {
-        [0.0; 4]
+    // Both blur passes decode this range. Zero is reserved for ordinary
+    // panels, and 1.0 for the separate Glass Lab path.
+    glass.glass = mix(0.35, 0.88);
+    let header = kind != GlassControl::Preview;
+    if matches!(kind, GlassControl::Search { focused: true }) {
+        glass.outline = ACCENT;
+        glass.outline_width = 1.0;
     } else {
-        [0.0, 0.0, 0.0, 0.12]
-    };
-    glass.outline_width = if focused {
-        1.0
-    } else if liquid {
-        0.0
-    } else {
-        0.7
-    };
+        let frosted_rim = mix_rgba([0.0, 0.0, 0.0, 0.12], [0.86, 0.86, 0.90, 0.12 * 0.65], dark);
+        let rim = if header {
+            [1.0, 1.0, 1.0, 0.07 * dark]
+        } else {
+            [0.0; 4]
+        };
+        glass.outline = mix_rgba(frosted_rim, rim, liquid);
+        glass.outline_width = mix(0.7, if header { dark } else { 0.0 });
+    }
     let mut shadow = control_shadow(rect, radius);
     if let Some(p) = shadow.panel.as_mut() {
-        p.fill[3] = if liquid { 0.012 } else { 0.022 };
-        if liquid {
-            p.shadow_softness = 7.0;
-        }
+        let lift = if header { 1.0 - dark } else { 0.0 };
+        p.fill[3] = mix(0.022, 0.012 + 0.012 * lift);
+        p.shadow_softness = mix(12.0, 7.0 + 2.0 * lift);
     }
     [
         shadow,
@@ -393,6 +396,7 @@ impl Settings {
 
     pub fn appearance_animating(&self) -> bool {
         self.theme_motion.is_some()
+            || self.material_motion.is_some()
             || self
                 .toggle_visual
                 .as_ref()

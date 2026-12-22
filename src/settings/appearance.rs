@@ -1,8 +1,11 @@
 //! Theme selection, system preferences and glass previews.
 
-use super::controls::{glass_control, label, plate, row_label};
+use super::controls::{GlassControl, glass_control, label, plate, row_label};
 use super::{ACCENT, FG, GROUP_FILL, SECONDARY, SIDEBAR_FILL, Settings, WINDOW_FILL, group_rect};
+use crate::animation::{APPEARANCE_DURATION, Track};
 use crate::renderer::hierarchy::{LayerNode, Rect};
+use crate::renderer::theme::mix_rgba;
+use std::time::Instant;
 
 pub(super) fn glass_preview_rect(c: Rect) -> Rect {
     let [x, y, w, _] = group_rect(c, 219.0, 5).0;
@@ -29,7 +32,7 @@ pub(super) fn glass_density_at(c: Rect, p: [f64; 2]) -> u32 {
 // An optical test scene, not a flat wallpaper thumbnail. Wide alternating
 // stripes remain visible after frosting and cross both edges of the lens.
 // Use the actual Settings glass pipeline, including its backdrop sampling.
-fn glass_material_preview(c: Rect, level: u32, liquid: bool) -> LayerNode {
+fn glass_material_preview(c: Rect, level: u32, phase: f32, liquid: f32) -> LayerNode {
     let r = glass_preview_rect(c);
     let [x, y, w, h] = r.0;
     let mut bg = plate(r, 8.0, [0.09, 0.20, 0.40, 1.0]);
@@ -76,19 +79,22 @@ fn glass_material_preview(c: Rect, level: u32, liquid: bool) -> LayerNode {
     // A lens covers only the middle, so the straight reference lines
     // above/below and beside it reveal the displacement at its contour.
     let lens = Rect([x + w * 0.10, y + h * 0.23, w * 0.80, h * 0.54]);
-    art.children
-        .extend(glass_control(lens, false, level, liquid));
-    art.children.push(row_label(
-        lens.0,
-        if liquid {
-            "Liquid Glass"
-        } else {
-            "Frosted Glass"
-        },
-        14.0,
-        [255; 4],
-        2,
+    art.children.extend(glass_control(
+        lens,
+        GlassControl::Preview,
+        level,
+        phase,
+        liquid,
     ));
+    // Fade through the midpoint so different-width captions never overlap.
+    let caption = if liquid < 0.5 {
+        "Frosted Glass"
+    } else {
+        "Liquid Glass"
+    };
+    let alpha = ((2.0 * liquid - 1.0).abs() * 255.0).round() as u8;
+    art.children
+        .push(row_label(lens.0, caption, 14.0, [255, 255, 255, alpha], 2));
     art
 }
 pub(super) fn theme_choice_rect(c: Rect, dark: bool) -> Rect {
@@ -114,11 +120,11 @@ pub(super) fn theme_preview(c: Rect, dark: bool, hover: bool, theme_phase: f32) 
     border.transition = 0.0;
     let selected = if dark { theme_phase } else { 1.0 - theme_phase };
     let idle = if hover {
-        crate::renderer::theme::mix_rgba([0.0, 0.0, 0.0, 0.18], [0.8, 0.8, 0.85, 0.28], theme_phase)
+        mix_rgba([0.0, 0.0, 0.0, 0.18], [0.8, 0.8, 0.85, 0.28], theme_phase)
     } else {
         [ACCENT[0], ACCENT[1], ACCENT[2], 0.0]
     };
-    border.outline = crate::renderer::theme::mix_rgba(idle, ACCENT, selected);
+    border.outline = mix_rgba(idle, ACCENT, selected);
     border.outline_width = 1.0 + selected;
     node.children.push(LayerNode {
         panel: Some(border),
@@ -241,25 +247,24 @@ impl Settings {
     pub fn system_theme_pending(&self) -> bool {
         self.system_theme_job.is_some()
     }
-    pub(super) fn theme_phase(&self, now: std::time::Instant) -> f32 {
-        self.theme_motion.map_or(
-            if self.config.theme.is_dark() {
-                1.0
-            } else {
-                0.0
-            },
-            |track| track.sample(now).0,
-        )
+    pub(super) fn theme_phase(&self, now: Instant) -> f32 {
+        self.theme_motion
+            .map_or(f32::from(self.config.theme.is_dark()), |t| t.sample(now).0)
     }
-    pub fn poll_theme_animation(&mut self) -> bool {
-        if let Some(track) = self.theme_motion {
-            if track.sample(std::time::Instant::now()).1 {
-                self.theme_motion = None;
+    pub(super) fn material_phase(&self, now: Instant) -> f32 {
+        self.material_motion
+            .map_or(f32::from(self.config.glass.liquid_glass_enabled), |t| {
+                t.sample(now).0
+            })
+    }
+    pub(crate) fn poll_appearance_animation(&mut self, now: Instant) -> bool {
+        let active = self.theme_motion.is_some() || self.material_motion.is_some();
+        for motion in [&mut self.theme_motion, &mut self.material_motion] {
+            if motion.is_some_and(|track| track.sample(now).1) {
+                *motion = None;
             }
-            true
-        } else {
-            false
         }
+        active
     }
     pub(super) fn set_system_theme(&mut self, dark: bool) {
         if self.system_theme_pending() && self.config.theme.is_dark() == dark {
@@ -275,36 +280,32 @@ impl Settings {
             return;
         }
         let config = crate::config::Config::load();
-        self.transition_theme(config, std::time::Instant::now());
+        self.transition_appearance(config, Instant::now());
         self.system_theme_status = Some("Applying system appearance…".into());
         self.request_system_theme(dark);
     }
-    pub(super) fn transition_theme(
-        &mut self,
-        config: crate::config::Config,
-        now: std::time::Instant,
-    ) {
-        let from = self.theme_phase(now);
-        let changed = self.config.theme != config.theme;
-        self.config = config;
-        if !changed {
-            return;
+    pub(super) fn transition_appearance(&mut self, config: crate::config::Config, now: Instant) {
+        // Independent clocks let either choice reverse without resetting the other.
+        let transition = |from: f32, enabled: bool| {
+            let to = f32::from(enabled);
+            let distance = (to - from).abs();
+            (distance > 0.0001).then(|| {
+                Track::new(
+                    from,
+                    to,
+                    now,
+                    APPEARANCE_DURATION.mul_f32(distance.max(0.2)),
+                )
+            })
+        };
+        if self.config.theme != config.theme {
+            self.theme_motion = transition(self.theme_phase(now), config.theme.is_dark());
         }
-        let to = if self.config.theme.is_dark() {
-            1.0
-        } else {
-            0.0
-        };
-        self.theme_motion = if (from - to).abs() > 0.0001 {
-            Some(crate::animation::Track::new(
-                from,
-                to,
-                now,
-                crate::animation::APPEARANCE_DURATION.mul_f32((to - from).abs().max(0.2)),
-            ))
-        } else {
-            None
-        };
+        if self.config.glass.liquid_glass_enabled != config.glass.liquid_glass_enabled {
+            self.material_motion =
+                transition(self.material_phase(now), config.glass.liquid_glass_enabled);
+        }
+        self.config = config;
     }
     fn request_system_theme(&mut self, dark: bool) {
         // Serialize desktop writes, but let the shell retarget immediately.
@@ -386,9 +387,15 @@ fn apply_desktop_color_scheme(dark: bool) -> Result<(), String> {
     Ok(())
 }
 
+pub(super) struct GlassJob {
+    pub(super) liquid: bool,
+    pub(super) latest: bool,
+    pub(super) worker: std::thread::JoinHandle<String>,
+}
+
 impl Settings {
     pub(super) fn change_material(&mut self, liquid: bool) {
-        if self.glass_pending() {
+        if self.glass_pending() && self.config.glass.liquid_glass_enabled == liquid {
             return;
         }
         // Keep the shell preference live even on compositors without Niri.
@@ -396,9 +403,19 @@ impl Settings {
             self.status = Some(format!("Could not save Glass material: {e}"));
             return;
         }
-        self.config = crate::config::Config::load();
+        self.transition_appearance(crate::config::Config::load(), Instant::now());
         self.status = None;
         self.glass_status = Some("Applying glass style…".into());
+        self.request_system_glass(liquid);
+    }
+
+    pub(super) fn request_system_glass(&mut self, liquid: bool) {
+        // Only explicit clicks may queue a compositor write. Reloading the
+        // shell config on page navigation must not enqueue one.
+        if let Some(job) = &mut self.glass_job {
+            job.latest = liquid;
+            return;
+        }
         match std::thread::Builder::new()
             .name("hks-glass".into())
             .spawn(move || match crate::system_glass::apply(liquid) {
@@ -414,7 +431,13 @@ impl Settings {
                 }
                 Err(e) => format!("Shell saved. Niri profile unchanged ({e})"),
             }) {
-            Ok(job) => self.glass_job = Some(job),
+            Ok(worker) => {
+                self.glass_job = Some(GlassJob {
+                    liquid,
+                    latest: liquid,
+                    worker,
+                })
+            }
             Err(e) => {
                 self.glass_status = Some(format!("Shell saved. Niri profile unchanged ({e})"))
             }
@@ -426,22 +449,47 @@ impl Settings {
     }
 
     pub fn poll_glass(&mut self) -> bool {
-        if !self.glass_job.as_ref().is_some_and(|job| job.is_finished()) {
+        if !self
+            .glass_job
+            .as_ref()
+            .is_some_and(|job| job.worker.is_finished())
+        {
             return false;
         }
-        self.finish_glass();
+        self.complete_glass_job();
         self.page == super::Page::Appearance
     }
 
-    // Only wait on a running job after the window has been destroyed. This
-    // lets the worker finish its atomic rename or discard staged profiles.
-    pub fn finish_glass(&mut self) {
-        if let Some(job) = self.glass_job.take() {
-            self.glass_status = Some(job.join().unwrap_or_else(|_| "Glass helper stopped".into()));
+    fn complete_glass_job(&mut self) {
+        let Some(job) = self.glass_job.take() else {
+            return;
+        };
+        let status = job
+            .worker
+            .join()
+            .unwrap_or_else(|_| "Glass helper stopped".into());
+        if job.liquid == job.latest {
+            self.glass_status = Some(status);
+        } else {
+            self.request_system_glass(job.latest);
         }
     }
 
-    pub(super) fn appearance_scene(&self, content: &mut LayerNode, area: Rect) {
+    // Only wait after the window is destroyed. Finish the last requested style
+    // even if the user closed Settings while the previous write was running.
+    pub fn finish_glass(&mut self) {
+        while self.glass_pending() {
+            self.complete_glass_job();
+        }
+    }
+
+    pub(super) fn appearance_scene(
+        &self,
+        content: &mut LayerNode,
+        area: Rect,
+        phase: f32,
+        liquid: f32,
+    ) {
         let [_, y, _, _] = area.0;
         let [group_x, _, group_w, _] = group_rect(area, 59.0, 1).0;
         let r = group_rect(area, 59.0, 4);
@@ -467,7 +515,6 @@ impl Settings {
         });
         let level = self.material_level();
         let preview = glass_preview_rect(area);
-        let liquid = self.config.glass.liquid_glass_enabled;
         let tight = area.0[1] + area.0[3] - (my + mh + 4.0) < 18.0;
         let feedback = self.status.as_deref().or(self.glass_status.as_deref());
         if !tight || feedback.is_none() {
@@ -480,17 +527,10 @@ impl Settings {
         }
         for choice in [false, true] {
             let rect = glass_material_rect(area, choice);
-            let mut button = plate(
-                rect,
-                7.0,
-                if choice == liquid {
-                    [0.52, 0.56, 0.62, 0.24]
-                } else {
-                    [0.52, 0.56, 0.62, 0.08]
-                },
-            );
-            button.outline = if choice == liquid { ACCENT } else { [0.0; 4] };
-            button.outline_width = if choice == liquid { 1.0 } else { 0.0 };
+            let selected = if choice { liquid } else { 1.0 - liquid };
+            let mut button = plate(rect, 7.0, [0.52, 0.56, 0.62, 0.08 + 0.16 * selected]);
+            button.outline = [ACCENT[0], ACCENT[1], ACCENT[2], ACCENT[3] * selected];
+            button.outline_width = 1.0;
             content.children.push(LayerNode {
                 panel: Some(button),
                 ..Default::default()
@@ -509,7 +549,7 @@ impl Settings {
         }
         content
             .children
-            .push(glass_material_preview(area, level, liquid));
+            .push(glass_material_preview(area, level, phase, liquid));
         let slider = glass_density_rect(area);
         let [sx, sy, sw, sh] = slider.0;
         // Neutral slider like macOS; white thumb, no blue progress fill.
@@ -597,7 +637,7 @@ mod desktop_theme_tests {
         s.page = Page::Appearance;
         let c = layout(INITIAL).unwrap().content;
         let start = std::time::Instant::now();
-        s.transition_theme(
+        s.transition_appearance(
             Config {
                 theme: Theme::Dark,
                 ..Default::default()
@@ -623,7 +663,7 @@ mod desktop_theme_tests {
             let center = [x + w * 0.5, y + h * 0.5].map(|v| (v * UI_SCALE) as f64);
             assert_eq!(s.active_hit(INITIAL, center), Some(Hit::ThemeChoice(dark)));
         }
-        s.transition_theme(Config::default(), mid);
+        s.transition_appearance(Config::default(), mid);
         s.request_system_theme(false);
         assert!(!s.system_theme_job.as_ref().unwrap().latest);
         assert_eq!(s.theme_phase(mid), 0.5);

@@ -76,7 +76,7 @@ impl Settings {
         self.sound_tick = None;
         self.hover = None;
         self.status = None;
-        self.config = crate::config::Config::load();
+        self.transition_appearance(crate::config::Config::load(), std::time::Instant::now());
         self.reset_page_toggles();
     }
     pub(super) fn select(&mut self, page: Page) {

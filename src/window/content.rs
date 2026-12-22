@@ -72,7 +72,7 @@ impl Preview {
                 self.dirty |= s.poll_toggles();
                 self.dirty |= s.poll_system_theme();
                 self.dirty |= s.poll_glass();
-                self.dirty |= s.poll_theme_animation();
+                self.dirty |= s.poll_appearance_animation(std::time::Instant::now());
                 self.dirty |= s.poll_notifications();
                 self.dirty |= s.poll_displays();
                 self.dirty |= s.poll_wallpaper();

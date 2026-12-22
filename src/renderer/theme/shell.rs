@@ -28,18 +28,11 @@ pub fn settings_scene_palette(node: &mut crate::renderer::hierarchy::LayerNode, 
     if phase == 0.0 {
         return;
     }
-    if let Some(p) = node.panel.as_mut() {
-        let dark = if p.glass > 0.6 {
-            // Liquid is an optical lens, not an elevated grey fill. Match
-            // the neutral dark backing; the shader adapts the rim to the scene.
-            [0.17, 0.17, 0.19, p.fill[3]]
-        } else if p.glass > 0.0 {
-            // Preserve the established Frosted tint.
-            [0.29, 0.29, 0.32, p.fill[3]]
-        } else {
-            dark_fill(p.fill, p.shadow_softness > 0.0)
-        };
-        p.fill = mix_rgba(p.fill, dark, phase);
+    // Glass controls resolve their theme and material together before traversal.
+    if let Some(p) = node.panel.as_mut()
+        && p.glass == 0.0
+    {
+        p.fill = mix_rgba(p.fill, dark_fill(p.fill, p.shadow_softness > 0.0), phase);
         let mut outline = p.outline;
         if outline[3] > 0.0 {
             if outline[..3] == [0.0; 3] {
