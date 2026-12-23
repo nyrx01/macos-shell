@@ -10,6 +10,8 @@ mod displays;
 mod doctor;
 mod frame;
 mod geometry;
+#[cfg(full_shell)]
+mod hotbar;
 mod ipc;
 mod launch;
 #[cfg(all(feature = "lab", full_shell, hks_liquid_rust_lab))]
@@ -58,6 +60,7 @@ fn run_component(_: &str) {
 #[cfg(full_shell)]
 fn run_component(component: &str) {
     match component {
+        "--hotbar" => hotbar::run().unwrap_or_else(|e| diagnostics::wayland_failure("hotbar", e)),
         "--settings" | "--notification-center" => window::run_settings(),
         "--notification-view" => window::run_notifications(),
         #[cfg(feature = "lab")]
@@ -96,6 +99,7 @@ fn main() {
         matches!(
             arg.as_str(),
             "--settings"
+                | "--hotbar"
                 | "--notification-center"
                 | "--notification-view"
                 | "--glass-lab"

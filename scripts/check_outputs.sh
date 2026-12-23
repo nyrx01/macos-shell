@@ -9,8 +9,42 @@ SWAYSOCK=$(find "$XDG_RUNTIME_DIR" -type s -name 'sway-ipc.*.sock' -print -quit)
 work=$(mktemp -d "$XDG_RUNTIME_DIR/outputs.XXXXXX")
 log="$work/launcher.log"
 mkdir -p "$work/home"
-swaymsg create_output
 swaymsg output HEADLESS-1 mode 1280x720 position 0 0 scale 1
+if [[ $(target/debug/hks-shell --edition) == full ]]
+then
+    # Check the panel before adding a second output so the target is unambiguous.
+    HOME="$work/home" python3 - <<'PY'
+import json
+import subprocess
+import time
+
+def rect(kind):
+    return json.loads(subprocess.check_output(["swaymsg", "-rt", kind]))[0]["rect"]
+
+def check_work_area(top):
+    output = rect("get_outputs")
+    expected = dict(output, y=top, height=output["height"] - top)
+    for _ in range(100):
+        actual = rect("get_workspaces")
+        if actual == expected:
+            return
+        time.sleep(0.05)
+    raise AssertionError((actual, expected))
+
+with subprocess.Popen(["target/debug/hks-shell", "--hotbar"]) as panel:
+    try:
+        check_work_area(30)
+        subprocess.run(["swaymsg", "output", "HEADLESS-1", "scale", "1.2"], check=True)
+        check_work_area(30)
+        assert panel.poll() is None
+    finally:
+        panel.terminate()
+check_work_area(0)
+print("Verified hotbar reservation at scales 1 and 1.2 and release on exit")
+PY
+    swaymsg output HEADLESS-1 scale 1
+fi
+swaymsg create_output
 swaymsg output HEADLESS-2 mode 1920x1080 position 1280 0 scale 1.2
 swaymsg focus output HEADLESS-1
 # wlroots may truncate fractional logical dimensions (1599 x 899 at 1.2).

@@ -22,7 +22,7 @@ def main():
                 "src/clipboard/transfer.rs", "src/clipboard/wayland.rs", "assets/shaders/glass.wgsl"]),
         (False, ["src/clipboard/bench.rs", "src/clipboard/wayland_tests.rs"]),
         (full, ["src/doctor/shell.rs", "src/settings.rs", "src/search/settings.rs", "src/window.rs",
-                "src/notifications.rs", "src/audio.rs", "src/displays.rs",
+                "src/hotbar.rs", "src/notifications.rs", "src/audio.rs", "src/displays.rs",
                 "src/wallpaper.rs", "src/system_glass.rs", "src/config/shell.rs",
                 "src/renderer/groups.rs", "assets/shaders/control_glass.wgsl",
                 "scripts/wifi-bridge.py", "scripts/device-bridge.py", "assets/icons/settings/sound.svg"]),

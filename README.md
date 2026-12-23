@@ -103,6 +103,11 @@ in All or Apps mode and press Enter to open the native settings window.
 It can also be started with `~/.local/bin/hks-shell --settings`.
 Close it using the compositor's usual close-window shortcut.
 
+Run `~/.local/bin/hks-shell --hotbar` in Full Shell for an empty top panel
+on the output chosen by the compositor. It reserves 30 logical pixels, takes
+its glass color from the current theme at startup and leaves input alone.
+Press Ctrl+C to remove it. The launcher daemon does not start the panel.
+
 Development builds of Full Shell include [Wi-Fi](SETTINGS.md#wi-fi), [Bluetooth](SETTINGS.md#bluetooth),
 [Network](SETTINGS.md#network), [Battery](SETTINGS.md#battery) and
 [Accessibility](SETTINGS.md#accessibility) settings. Device controls use the

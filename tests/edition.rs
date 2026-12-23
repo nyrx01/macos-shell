@@ -26,6 +26,7 @@ fn reports_edition_without_wayland() {
 fn launcher_rejects_shell_entry_points_before_startup() {
     for flag in [
         "--settings",
+        "--hotbar",
         "--notification-center",
         "--notification-view",
         "--glass-lab",
