@@ -108,10 +108,12 @@ on the output chosen by the compositor. It reserves 30 logical pixels, takes
 its glass color from the current theme at startup and leaves input alone.
 Press Ctrl+C to remove it. The launcher daemon does not start the panel.
 
-On Niri, the Full Shell configuration sets `xray false` for the hotbar so
-windows behind it blur in overview. To update an existing glass profile,
-open `--settings` from the updated build and click the current glass style
-again in **Appearance**. Niri reloads the rule while the hotbar is running.
+On Niri, run `~/.local/bin/hks-shell --setup-hotbar` once if the panel
+shows wallpaper through windows in overview. This adds `xray false` for
+the hotbar to the managed `hks-shell-system-glass.kdl` profile, validates
+the candidate configuration and asks Niri to reload. Existing glass
+preferences are preserved. The command exits after setup. Run `--hotbar`
+separately if the panel is not already open.
 
 Development builds of Full Shell include [Wi-Fi](SETTINGS.md#wi-fi), [Bluetooth](SETTINGS.md#bluetooth),
 [Network](SETTINGS.md#network), [Battery](SETTINGS.md#battery) and

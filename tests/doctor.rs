@@ -122,3 +122,64 @@ fn settings_explains_a_missing_wayland_session() {
     assert!(log.contains("--doctor"));
     assert!(!log.contains("panicked"));
 }
+
+#[cfg(full_shell)]
+#[test]
+fn hotbar_setup_upgrades_the_managed_include_without_replacing_glass_preferences() {
+    let dir = Profile::new("hotbar");
+    let main = dir.0.join("config.kdl");
+    let profile = dir.0.join("hks-shell-system-glass.kdl");
+    let config = "// keep\ninclude \"hks-shell-system-glass.kdl\"\n";
+    let old = "// Managed by hks-shell: system glass style\nblur {\n    passes 4\n}";
+    fs::write(&main, config).unwrap();
+    fs::write(&profile, old).unwrap();
+    dir.script("timeout", "shift 2\nexec \"$@\"");
+    dir.script(
+        "niri",
+        r#"
+        if [ "$1" = validate ]
+        then
+            test "$2" = --config
+            test "$3" != "$HKS_NIRI_CONFIG"
+            test -f "$3"
+            test ! -f reject
+        else
+            test "$*" = "msg action load-config-file"
+            echo reload >> reloads
+        fi
+    "#,
+    );
+    let run = |arg: &str| {
+        dir.command()
+            .env("NIRI_SOCKET", "fixture")
+            .env("HKS_NIRI_CONFIG", &main)
+            .arg(arg)
+            .output()
+            .unwrap()
+    };
+    let _ = run("--hotbar");
+    assert_eq!(fs::read_to_string(&profile).unwrap(), old);
+    fs::write(dir.0.join("reject"), "").unwrap();
+    let rejected = run("--setup-hotbar");
+    assert!(!rejected.status.success());
+    assert_eq!(fs::read_to_string(&profile).unwrap(), old);
+    assert_eq!(fs::read_to_string(&main).unwrap(), config);
+    assert!(!dir.0.join("reloads").exists());
+    fs::remove_file(dir.0.join("reject")).unwrap();
+    for _ in 0..2 {
+        let out = run("--setup-hotbar");
+        assert!(out.status.success(), "{out:?}");
+        let saved = fs::read_to_string(&profile).unwrap();
+        assert!(saved.starts_with(old));
+        assert_eq!(saved.matches("hks-shell-hotbar").count(), 1);
+        assert!(saved.contains("xray false"));
+        assert_eq!(fs::read_to_string(&main).unwrap(), config);
+    }
+    assert_eq!(
+        fs::read_to_string(dir.0.join("reloads")).unwrap(),
+        "reload\nreload\n"
+    );
+    fs::write(&profile, "// user file").unwrap();
+    assert!(!run("--setup-hotbar").status.success());
+    assert_eq!(fs::read_to_string(&profile).unwrap(), "// user file");
+}

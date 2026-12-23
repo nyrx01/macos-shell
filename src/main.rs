@@ -60,6 +60,13 @@ fn run_component(_: &str) {
 #[cfg(full_shell)]
 fn run_component(component: &str) {
     match component {
+        "--setup-hotbar" => match system_glass::setup_hotbar() {
+            Ok(path) => println!("Hotbar rule verified in {}", path.display()),
+            Err(error) => {
+                eprintln!("hks-shell: hotbar setup failed: {error}");
+                std::process::exit(1);
+            }
+        },
         "--hotbar" => hotbar::run().unwrap_or_else(|e| diagnostics::wayland_failure("hotbar", e)),
         "--settings" | "--notification-center" => window::run_settings(),
         "--notification-view" => window::run_notifications(),
@@ -100,6 +107,7 @@ fn main() {
             arg.as_str(),
             "--settings"
                 | "--hotbar"
+                | "--setup-hotbar"
                 | "--notification-center"
                 | "--notification-view"
                 | "--glass-lab"

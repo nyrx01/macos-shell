@@ -107,15 +107,17 @@ enum Validation {
     Rejected(String),
 }
 
-fn validate(config: &Path) -> Result<Validation, String> {
-    // A separate patched Niri binary may be selected explicitly. Never install
-    // or launch a replacement compositor from the shell.
+fn niri_command() -> Command {
     let binary = std::env::var_os("HKS_NIRI_BIN")
         .filter(|p| !p.is_empty())
         .unwrap_or_else(|| "niri".into());
-    let output = Command::new("timeout")
-        .args(["--kill-after=1s", "5s"])
-        .arg(binary)
+    let mut cmd = Command::new("timeout");
+    cmd.args(["--kill-after=1s", "5s"]).arg(binary);
+    cmd
+}
+
+fn validate(config: &Path) -> Result<Validation, String> {
+    let output = niri_command()
         .arg("validate")
         .arg("--config")
         .arg(config)
@@ -227,6 +229,49 @@ pub(crate) fn apply(liquid: bool) -> Result<Backend, String> {
     })
 }
 
+/// Explicit migration for existing installations. Keep the saved optics and
+/// global blur settings verbatim, even if a different Niri binary is on PATH.
+pub(crate) fn setup_hotbar() -> Result<PathBuf, String> {
+    if std::env::var_os("NIRI_SOCKET").is_none_or(|s| s.is_empty()) {
+        return Err("Run --setup-hotbar inside your Niri session".into());
+    }
+    let main = main_path()?;
+    let target = main.with_file_name(NAME);
+    install_profile(&main, NAME, HEADER, |previous, check| {
+        let mut text = previous.unwrap_or(HEADER).to_owned();
+        if !text.contains(HOTBAR_RULE) {
+            if !text.ends_with('\n') {
+                text.push('\n');
+            }
+            text.push_str(HOTBAR_RULE);
+        }
+        match check(&text)? {
+            Validation::Accepted => Ok(()),
+            Validation::Rejected(error) => Err(format!("Niri rejected the hotbar rule: {error}")),
+        }
+    })
+    .map_err(|e| format!("{}: {e}", main.display()))?;
+
+    // Reload the running compositor's current configuration without switching
+    // its config path or waiting for the include watcher.
+    let status = niri_command()
+        .args(["msg", "action", "load-config-file"])
+        .status()
+        .map_err(|e| {
+            format!(
+                "Rule saved to {}, could not reload Niri: {e}",
+                target.display()
+            )
+        })?;
+    if !status.success() {
+        return Err(format!(
+            "Rule saved to {}, Niri reload failed ({status})",
+            target.display()
+        ));
+    }
+    Ok(target)
+}
+
 // Separate include, scoped only to the test lens. Never alter global blur.
 #[cfg(feature = "lab")]
 const LAB_NAME: &str = "hks-shell-glass-lab.kdl";
@@ -277,6 +322,20 @@ fn apply_profile(
     header: &str,
     render: impl Fn(Backend) -> String,
 ) -> Result<Backend, String> {
+    install_profile(main, name, header, |_, check| {
+        select_backend(|backend| check(&render(backend)))
+    })
+}
+
+fn install_profile<T>(
+    main: &Path,
+    name: &str,
+    header: &str,
+    choose: impl FnOnce(
+        Option<&str>,
+        &mut dyn FnMut(&str) -> Result<Validation, String>,
+    ) -> Result<T, String>,
+) -> Result<T, String> {
     let _edit = NIRI_EDIT.lock().map_err(|_| "Niri editor stopped")?;
     let err = |e: io::Error| e.to_string();
     let meta = fs::symlink_metadata(main).map_err(err)?;
@@ -316,13 +375,15 @@ fn apply_profile(
     let tmp_name = format!(".hks-glass-{suffix}.kdl");
     let tmp_profile = parent.join(&tmp_name);
     let tmp_main = parent.join(format!(".hks-niri-{suffix}.kdl"));
-    let result = (|| -> Result<Backend, String> {
+    let result = (|| -> Result<T, String> {
         // Validate the full candidate config, including its original relative
         // includes, before touching the live config or managed profile.
         let candidate = install_main(&original, &format!("include \"{tmp_name}\""), &include);
         stage(&tmp_main, &candidate, Some(meta.permissions())).map_err(err)?;
-        let backend = select_backend(|backend| {
-            stage(&tmp_profile, &render(backend), None).map_err(err)?;
+        let mut changed = false;
+        let selected = choose(old_profile.as_deref(), &mut |text| {
+            changed = Some(text) != old_profile.as_deref();
+            stage(&tmp_profile, text, None).map_err(err)?;
             let checked = validate(&tmp_main)?;
             if matches!(checked, Validation::Rejected(_)) {
                 fs::remove_file(&tmp_profile).map_err(err)?;
@@ -347,11 +408,13 @@ fn apply_profile(
             fs::remove_file(&tmp_main).map_err(err)?;
             stage(&tmp_main, &next_main, Some(meta.permissions())).map_err(err)?;
         }
-        fs::rename(&tmp_profile, &target).map_err(err)?;
+        if changed {
+            fs::rename(&tmp_profile, &target).map_err(err)?;
+        }
         if original != next_main {
             fs::rename(&tmp_main, main).map_err(err)?;
         }
-        Ok(backend)
+        Ok(selected)
     })();
     let _ = fs::remove_file(&tmp_profile);
     let _ = fs::remove_file(&tmp_main);

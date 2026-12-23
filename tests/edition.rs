@@ -27,6 +27,7 @@ fn launcher_rejects_shell_entry_points_before_startup() {
     for flag in [
         "--settings",
         "--hotbar",
+        "--setup-hotbar",
         "--notification-center",
         "--notification-view",
         "--glass-lab",
