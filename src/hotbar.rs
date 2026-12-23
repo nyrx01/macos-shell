@@ -19,6 +19,7 @@ use wayland_protocols::ext::background_effect::v1::client::{
 };
 use wayland_protocols::wp::viewporter::client::{wp_viewport, wp_viewporter};
 
+pub(crate) const NAMESPACE: &str = "hks-shell-hotbar";
 const HEIGHT: i32 = 30;
 
 #[derive(Default)]
@@ -47,13 +48,7 @@ pub(crate) fn run() -> Result<(), Box<dyn std::error::Error>> {
     let shm: wl_shm::WlShm = globals.bind(qh, 1..=1, ())?;
     let surface = compositor.create_surface(qh, ());
     let viewport = viewporter.get_viewport(&surface, qh, ());
-    let layer = shell.create_layer_surface(
-        qh,
-        surface.clone(),
-        Layer::Top,
-        Some("hks-shell-hotbar"),
-        None,
-    );
+    let layer = shell.create_layer_surface(qh, surface.clone(), Layer::Top, Some(NAMESPACE), None);
     layer.set_anchor(Anchor::TOP | Anchor::LEFT | Anchor::RIGHT);
     layer.set_size(0, HEIGHT as u32);
     layer.set_exclusive_zone(HEIGHT);
@@ -71,7 +66,7 @@ pub(crate) fn run() -> Result<(), Box<dyn std::error::Error>> {
             .ok()
             .map(|manager| manager.get_background_effect(&surface, qh, ()))
     };
-    let mut file = File::from(memfd_create("hks-shell-hotbar", MemfdFlags::CLOEXEC)?);
+    let mut file = File::from(memfd_create(NAMESPACE, MemfdFlags::CLOEXEC)?);
     file.write_all(&pixel(config).to_ne_bytes())?;
     let pool = shm.create_pool(file.as_fd(), 4, qh, ());
     let buffer = pool.create_buffer(0, 1, 1, 4, wl_shm::Format::Argb8888, qh, ());

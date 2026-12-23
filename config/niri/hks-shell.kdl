@@ -33,6 +33,15 @@ layer-rule {
     }
 }
 
+// Blur windows behind the panel, including workspace previews in overview.
+// The panel requests blur only when transparency is enabled.
+layer-rule {
+    match namespace="^hks-shell-hotbar$"
+    background-effect {
+        xray false
+    }
+}
+
 // Notifications have client-rendered, individually moving shadows and blur.
 // A compositor shadow or forced blur would reveal the rectangular layer bounds.
 layer-rule {

@@ -29,10 +29,20 @@ const SETTINGS_RULE: &str = r#"window-rule {
 }
 "#;
 
+// Niri defaults to sampling the wallpaper for a client blur request. Use the
+// live scene for the hotbar and leave the blur region under client control.
+const HOTBAR_RULE: &str = r#"layer-rule {
+    match namespace="^hks-shell-hotbar$"
+    background-effect {
+        xray false
+    }
+}
+"#;
+
 fn profile(liquid: bool) -> String {
     let (passes, offset) = if liquid { (1, "1.5") } else { (3, "3.0") };
     format!(
-        "{HEADER}blur {{\n    on\n    passes {passes}\n    offset {offset}\n    noise 0.0\n    saturation 1.0\n}}\n{SETTINGS_RULE}"
+        "{HEADER}blur {{\n    on\n    passes {passes}\n    offset {offset}\n    noise 0.0\n    saturation 1.0\n}}\n{SETTINGS_RULE}{HOTBAR_RULE}"
     )
 }
 
@@ -361,6 +371,19 @@ mod tests {
             assert!(!text.contains("off false"));
         }
     }
+    #[test]
+    fn hotbar_blurs_the_live_scene_only_when_requested() {
+        let namespace = crate::hotbar::NAMESPACE;
+        assert!(HOTBAR_RULE.contains(&format!(r#"match namespace="^{namespace}$""#)));
+        assert!(HOTBAR_RULE.contains("xray false"));
+        assert!(!HOTBAR_RULE.contains("blur "));
+        assert!(include_str!("../config/niri/hks-shell.kdl").contains(HOTBAR_RULE));
+        assert!(!include_str!("../config/niri/launcher.kdl").contains(namespace));
+        for liquid in [false, true] {
+            assert!(profile(liquid).contains(HOTBAR_RULE));
+        }
+    }
+
     #[test]
     fn settings_focus_decoration_stays_outside_the_sidebar() {
         assert!(include_str!("../config/niri/hks-shell.kdl").contains(SETTINGS_RULE));
