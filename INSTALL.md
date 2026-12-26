@@ -284,6 +284,40 @@ The [desktop profiler](docs/launcher-performance.md) builds a separate test inst
 and sets the diagnostic flags automatically. See
 [scene architecture](docs/scene-architecture.md) for measurement limitations.
 
+## One-time migration
+
+The published v0.1.0 tag predates the rename. Use `main` for the new
+executable. The release-only `bootstrap.sh` requires an explicit
+`HKS_RELEASE_TAG` pointing to a compatible published tag.
+
+If you used the previous package, stop its daemon, settings windows and
+hotbar first. In the updated checkout, migrate **before the first install**.
+Use the same XDG directories as your normal desktop session.
+
+```bash
+bash scripts/migrate-name.sh
+bash install.sh
+```
+
+The helper reads the previous package name from the local v0.1.0 Git tag.
+For a shallow checkout, pass the old package name as its only argument.
+It copies the configuration, edition selection, state, saved wallpapers
+and history into the new directories. Existing destination files and
+directories are skipped, including an existing state directory. Keep the
+original data until you have checked all absolute paths in your configuration
+and wallpaper history. If the new configuration already exists, compare the
+two copies and merge your preferences manually.
+
+The helper also copies the managed Niri glass profiles under their new names.
+It leaves your compositor configuration untouched. Update your startup
+commands, key bindings, includes, layer namespaces and app IDs to the names
+in [Niri integration](#niri-integration). Change any previously managed
+glass include to `include "macos-shell-system-glass.kdl"` if the new
+profile was prepared. Review custom includes separately. Validate the
+configuration with `niri validate` before restarting the session. A one-time
+restart is required because the executable and IPC socket have changed.
+If you use the top panel, run `macos-shell --setup-hotbar` in the session.
+
 ## Update
 
 For a checkout installed from a release tag, explicitly select a newer

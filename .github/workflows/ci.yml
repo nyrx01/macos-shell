@@ -30,6 +30,8 @@ jobs:
         run: |
           rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component rustfmt --no-self-update
           cargo fmt --all -- --check
+      - name: Check one-time package migration
+        run: bash scripts/check_migration.sh
       - name: Test bridges and launcher profiler
         run: |
           bash scripts/ci_ubuntu_update.sh
