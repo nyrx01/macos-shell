@@ -92,7 +92,7 @@ impl Host {
         let top = xdg.as_ref().map(|xdg| xdg.get_toplevel(qh, ()));
         if let Some(top) = top.as_ref() {
             let (title, app_id) = match spec.role {
-                WindowRole::SettingsToplevel => ("hks-shell — Settings", "hks-shell-settings"),
+                WindowRole::SettingsToplevel => ("macos-shell — Settings", "macos-shell-settings"),
                 WindowRole::Notification => unreachable!("notifications use a layer surface"),
                 #[cfg(feature = "lab")]
                 WindowRole::Lab(mode) => mode.identity(),
@@ -129,7 +129,7 @@ impl Host {
                 qh,
                 surface.clone(),
                 Layer::Overlay,
-                Some("hks-shell-notifications"),
+                Some("macos-shell-notifications"),
                 None,
             );
             layer.set_anchor(notification_anchor(match &request {

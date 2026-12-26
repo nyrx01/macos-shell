@@ -317,7 +317,7 @@ fn decay(age_secs: u64) -> f64 {
     (-days / HALFLIFE_DAYS).exp()
 }
 
-/// `$XDG_STATE_HOME/hks-shell/usage` (fallback `~/.local/state/hks-shell/usage`).
+/// `$XDG_STATE_HOME/macos-shell/usage` (fallback `~/.local/state/macos-shell/usage`).
 fn store_path() -> Option<PathBuf> {
     crate::state::dir().map(|d| d.join("usage"))
 }

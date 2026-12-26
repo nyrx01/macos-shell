@@ -9,27 +9,27 @@ unset WAYLAND_DISPLAY WAYLAND_SOCKET DBUS_SESSION_BUS_ADDRESS NIRI_SOCKET
 export HOME="$work" XDG_RUNTIME_DIR="$work"
 export XDG_DATA_HOME="$HOME/.local/share" XDG_CONFIG_HOME="$HOME/.config"
 export XDG_STATE_HOME="$HOME/.local/state" XDG_CACHE_HOME="$HOME/.cache"
-program="$HOME/.local/bin/hks-shell"
-config="$XDG_CONFIG_HOME/hks-shell/config.toml"
-history="$XDG_STATE_HOME/hks-shell/recent-apps"
-data="$XDG_DATA_HOME/hks-shell"
+program="$HOME/.local/bin/macos-shell"
+config="$XDG_CONFIG_HOME/macos-shell/config.toml"
+history="$XDG_STATE_HOME/macos-shell/recent-apps"
+data="$XDG_DATA_HOME/macos-shell"
 
 install_test() {
     local expected=$1
     shift
     bash install.sh "$@" > "$work/output"
     test "$("$program" --edition)" = "$expected"
-    test "$("$program" --internal-handoff-version --edition)" = hks-shell-ipc-v1
+    test "$("$program" --internal-handoff-version --edition)" = macos-shell-ipc-v1
     test "$(cat "$data/install-profile")" = "$expected"
     grep -Fq "edition=$expected" "$work/output"
     grep -Fq '[FAIL] Wayland' "$work/output"
-    test ! -e "$work/hks-shell.sock"
-    test ! -e "$work/hks-shell.lock"
+    test ! -e "$work/macos-shell.sock"
+    test ! -e "$work/macos-shell.lock"
     if [[ "$expected" == full ]]
     then
         grep -Fq '[OK] Notification bridge' "$work/output"
         cmp scripts/notification-bridge.py "$data/notification-bridge.py"
-        cmp config/niri/hks-shell.kdl "$data/niri.kdl"
+        cmp config/niri/macos-shell.kdl "$data/niri.kdl"
     else
         if grep -Eq 'Notification bridge|NIRI_SOCKET|pactl' "$work/output"
         then
@@ -50,9 +50,9 @@ check_state() {
 # First try a fresh Launcher install in its own empty data and config roots.
 (
     export XDG_DATA_HOME="$work/launcher-data" XDG_CONFIG_HOME="$work/launcher-config"
-    data="$XDG_DATA_HOME/hks-shell"
+    data="$XDG_DATA_HOME/macos-shell"
     install_test launcher --launcher
-    cmp config/default.toml "$XDG_CONFIG_HOME/hks-shell/config.toml"
+    cmp config/default.toml "$XDG_CONFIG_HOME/macos-shell/config.toml"
     bash uninstall.sh
     test ! -e "$program"
 )
@@ -77,7 +77,7 @@ for pass in 1 2
 do
     bash uninstall.sh
     test ! -e "$program"
-    for file in hks-shell-bin notification-bridge.py niri.kdl install-profile LICENSE Inter-OFL.txt shell.nix
+    for file in macos-shell-bin notification-bridge.py niri.kdl install-profile LICENSE Inter-OFL.txt shell.nix
     do
         test ! -e "$data/$file"
     done

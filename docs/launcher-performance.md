@@ -195,8 +195,8 @@ directories in the temporary filesystem. A child test process indexes that
 directory as its home. The parent removes the fixture on return.
 
 ```bash
-cargo test --locked --release --bin hks-shell file_worker_latency -- --ignored --nocapture
-cargo test --locked --release --no-default-features --features launcher-only --bin hks-shell file_worker_latency -- --ignored --nocapture
+cargo test --locked --release --bin macos-shell file_worker_latency -- --ignored --nocapture
+cargo test --locked --release --no-default-features --features launcher-only --bin macos-shell file_worker_latency -- --ignored --nocapture
 ```
 
 The test submits 4,000 obsolete requests and a final unique filename while
@@ -212,7 +212,7 @@ IDs and scores of repeated results.
 Run this opt-in benchmark on an idle machine with the release profile.
 
 ```sh
-cargo test --locked --release --bin hks-shell file_index_latency -- --ignored --nocapture
+cargo test --locked --release --bin macos-shell file_index_latency -- --ignored --nocapture
 ```
 
 The benchmark builds an in-memory index of 100,000 synthetic paths with Latin and Cyrillic names. It skips the home directory walk. Each case warms up once, then reports the median and p95 of 51 calls to the file provider. Result rows include metadata lookups for the synthetic paths, which normally miss. The timings exclude directory traversal, other search providers, text layout and presentation. CI checks the returned rows and ordering separately from this timing test.
@@ -266,7 +266,7 @@ the median for `re` went from 1.357 to 1.025 ms, while `.pdf` went from
 Run the release benchmark with synthetic text only.
 
 ```sh
-cargo test --release --locked --bin hks-shell clipboard_history_latency -- --ignored --nocapture
+cargo test --release --locked --bin macos-shell clipboard_history_latency -- --ignored --nocapture
 ```
 
 The benchmark builds 50 log entries of 256 KiB each. The 12.5 MiB of
@@ -321,7 +321,7 @@ incremental cache effects; use a clean target directory for cold-build compariso
 
 ### First comparison (2026-12-15)
 
-[Release profile experiment #1](https://github.com/nyrx01/hks-shell/actions/runs/49456772198),
+[Release profile experiment #1](https://github.com/nyrx01/macos-shell/actions/runs/49456772198),
 commit `1895120`, launcher-only, headless Sway/Mesa Vulkan, 20 open/close
 cycles and a five-second idle sample per profile.
 

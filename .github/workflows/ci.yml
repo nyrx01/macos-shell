@@ -76,7 +76,7 @@ jobs:
           python3 -B scripts/check_edition.py "$EDITION" --lab
           if [[ "$EDITION" == full ]]
           then
-            cp target/debug/hks-shell target/debug/hks-shell-lab
+            cp target/debug/macos-shell target/debug/macos-shell-lab
           fi
           cargo test "${common[@]}"
           cargo build "${common[@]}"
@@ -126,32 +126,32 @@ jobs:
           fi
           export WAYLAND_DISPLAY="$display"
           # Probe real globals and the software Vulkan adapter without starting IPC.
-          target/debug/hks-shell --doctor | tee "$runtime/doctor.log"
+          target/debug/macos-shell --doctor | tee "$runtime/doctor.log"
           grep -F '[OK] zwlr_layer_shell_v1' "$runtime/doctor.log"
           grep -F '[OK] wp_viewporter' "$runtime/doctor.log"
           grep -E '^\[(OK|WARN)\] GPU .*Vulkan' "$runtime/doctor.log"
           grep -F 'failures=0 ' "$runtime/doctor.log"
-          test ! -e "$runtime/hks-shell.sock"
-          test ! -e "$runtime/hks-shell.lock"
+          test ! -e "$runtime/macos-shell.sock"
+          test ! -e "$runtime/macos-shell.lock"
           # This test owns the selection only on this private compositor.
           HOME="$build_home" HKS_TEST_CLIPBOARD=1 cargo test --offline --locked \
             --config 'profile.dev.package."*".opt-level=0' ${{ matrix.args }} \
-            --bin hks-shell clipboard::wayland_tests::private_sway_history \
+            --bin macos-shell clipboard::wayland_tests::private_sway_history \
             -- --ignored --exact --nocapture
           python3 -B scripts/profile_launcher.py \
-            --binary target/debug/hks-shell --cycles "$CYCLES" --idle-seconds 2 --output "$runtime/report.json"
+            --binary target/debug/macos-shell --cycles "$CYCLES" --idle-seconds 2 --output "$runtime/report.json"
           if [[ "$CYCLES" == 100 ]]
           then
             echo "Cold renderer control with a separate Mesa shader cache"
             mkdir "$runtime/cold"
             HKS_GPU_PREWARM=0 MESA_SHADER_CACHE_DIR="$runtime/cold" \
-              python3 -B scripts/profile_launcher.py --binary target/debug/hks-shell \
+              python3 -B scripts/profile_launcher.py --binary target/debug/macos-shell \
               --cycles 2 --idle-seconds 1 --output "$runtime/cold.json"
           fi
           # Exercise real user scopes and Terminal=true on the disposable VM.
           sudo systemctl start "user@$(id -u).service"
           bash scripts/check_launch.sh
-          if [[ -x target/debug/hks-shell-lab ]]
+          if [[ -x target/debug/macos-shell-lab ]]
           then
             # A mapped xdg-toplevel proves the first frame reached the compositor.
             export SWAYSOCK
@@ -179,14 +179,14 @@ jobs:
               kill "$window_pid" 2>/dev/null || true
               return 1
             }
-            check_window target/debug/hks-shell --settings hks-shell-settings
-            check_window target/debug/hks-shell-lab --glass-lab-scene hks-shell-glass-lab-scene
+            check_window target/debug/macos-shell --settings macos-shell-settings
+            check_window target/debug/macos-shell-lab --glass-lab-scene macos-shell-glass-lab-scene
           fi
           HOME="$build_home" bash scripts/check_outputs.sh ${{ matrix.args }}
 
           # End the private session with an idle daemon still connected.
           # A lost Wayland connection must stop the daemon without spinning.
-          HKS_PROFILE_SESSION=1 HKS_GPU_PREWARM=0 timeout 15s target/debug/hks-shell --daemon \
+          HKS_PROFILE_SESSION=1 HKS_GPU_PREWARM=0 timeout 15s target/debug/macos-shell --daemon \
             > "$runtime/disconnect.log" 2>&1 &
           daemon=$!
           for _ in {1..100}

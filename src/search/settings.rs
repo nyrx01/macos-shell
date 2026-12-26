@@ -5,13 +5,18 @@ use super::{
 
 const TITLE: &str = "Settings";
 const ICON: &str = "filetype:settings-app";
-const ALIASES: [&str; 4] = ["hks-shell settings", "settings", "preferences", "настройки"];
+const ALIASES: [&str; 4] = [
+    "macos-shell settings",
+    "settings",
+    "preferences",
+    "настройки",
+];
 
 pub(super) struct SettingsProvider;
 impl SettingsProvider {
     fn row(score: i64) -> SearchResult {
         SearchResult {
-            id: Some("builtin:hks-shell-settings".into()),
+            id: Some("builtin:macos-shell-settings".into()),
             source: ResultSource::Settings,
             title: TITLE.into(),
             subtitle: Some("Configure launcher and appearance".into()),
@@ -74,7 +79,7 @@ mod tests {
         for mode in [Mode::All, Mode::Apps] {
             for query in [
                 "settings",
-                "HKS-SHELL SETTINGS",
+                "MACOS-SHELL SETTINGS",
                 "preferences",
                 "настройки",
                 "sett",

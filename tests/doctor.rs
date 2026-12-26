@@ -22,7 +22,7 @@ impl Profile {
     }
 
     fn command(&self) -> Command {
-        let mut cmd = Command::new(env!("CARGO_BIN_EXE_hks-shell"));
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_macos-shell"));
         cmd.current_dir(&self.0)
             .env_clear()
             .env("HOME", &self.0)
@@ -39,8 +39,8 @@ impl Profile {
         assert!(report.contains("[OK] XDG_RUNTIME_DIR"));
         assert!(report.contains("[FAIL] Wayland"));
         assert!(report.contains("Summary  failures="));
-        assert!(!self.0.join("hks-shell.sock").exists());
-        assert!(!self.0.join("hks-shell.lock").exists());
+        assert!(!self.0.join("macos-shell.sock").exists());
+        assert!(!self.0.join("macos-shell.lock").exists());
         report
     }
 }
@@ -54,7 +54,7 @@ impl Drop for Profile {
 #[test]
 fn headless_diagnostics_are_read_only_and_edition_aware() {
     let dir = Profile::new("headless");
-    let file = dir.0.join(".config/hks-shell/config.toml");
+    let file = dir.0.join(".config/macos-shell/config.toml");
     fs::create_dir_all(file.parent().unwrap()).unwrap();
     let invalid = "theme = 'secret-fixture-value\n";
     fs::write(&file, invalid).unwrap();
@@ -100,7 +100,7 @@ fn probes_real_capabilities_instead_of_trusting_versions() {
     dir.script("kdialog", "echo fixture");
     let report = dir.doctor();
     assert!(report.contains("[OK] Config"));
-    assert!(!dir.0.join(".config/hks-shell").exists());
+    assert!(!dir.0.join(".config/macos-shell").exists());
     assert!(report.contains("[OK] --expand-environment"));
     assert!(report.contains("[OK] User manager"));
     assert!(report.contains("[WARN] Terminal=true"));
@@ -128,9 +128,9 @@ fn settings_explains_a_missing_wayland_session() {
 fn hotbar_setup_upgrades_the_managed_include_without_replacing_glass_preferences() {
     let dir = Profile::new("hotbar");
     let main = dir.0.join("config.kdl");
-    let profile = dir.0.join("hks-shell-system-glass.kdl");
-    let config = "// keep\ninclude \"hks-shell-system-glass.kdl\"\n";
-    let old = "// Managed by hks-shell: system glass style\nblur {\n    passes 4\n}";
+    let profile = dir.0.join("macos-shell-system-glass.kdl");
+    let config = "// keep\ninclude \"macos-shell-system-glass.kdl\"\n";
+    let old = "// Managed by macos-shell: system glass style\nblur {\n    passes 4\n}";
     fs::write(&main, config).unwrap();
     fs::write(&profile, old).unwrap();
     dir.script("timeout", "shift 2\nexec \"$@\"");
@@ -171,7 +171,7 @@ fn hotbar_setup_upgrades_the_managed_include_without_replacing_glass_preferences
         assert!(out.status.success(), "{out:?}");
         let saved = fs::read_to_string(&profile).unwrap();
         assert!(saved.starts_with(old));
-        assert_eq!(saved.matches("hks-shell-hotbar").count(), 1);
+        assert_eq!(saved.matches("macos-shell-hotbar").count(), 1);
         assert!(saved.contains("xray false"));
         assert_eq!(fs::read_to_string(&main).unwrap(), config);
     }

@@ -22,7 +22,7 @@ import zlib
 try:
     from gi.repository import Gio, GLib
 except ImportError:
-    print("hks-shell notifications: install python-gobject (python3-gi on Debian)", file=sys.stderr)
+    print("macos-shell notifications: install python-gobject (python3-gi on Debian)", file=sys.stderr)
     sys.exit(1)
 
 NAME = "org.freedesktop.Notifications"
@@ -130,7 +130,7 @@ def image_cache_root():
     runtime = os.environ.get("XDG_RUNTIME_DIR", "")
     if not os.path.isabs(runtime):
         raise OSError("XDG_RUNTIME_DIR unavailable")
-    root = os.path.join(private_runtime_dir(runtime), "hks-shell")
+    root = os.path.join(private_runtime_dir(runtime), "macos-shell")
     os.makedirs(root, mode=0o700, exist_ok=True)
     return private_runtime_dir(root)
 
@@ -216,7 +216,7 @@ def state_dir():
         if not os.path.isabs(home):
             raise OSError("State directory unavailable")
         root = os.path.join(home, ".local/state")
-    return os.path.join(root, "hks-shell")
+    return os.path.join(root, "macos-shell")
 
 def discover_apps():
     """Enumerate installed apps on the worker, without launching entries."""
@@ -273,7 +273,7 @@ class FileWatch:
             self.monitor = directory.monitor_directory(Gio.FileMonitorFlags.WATCH_MOVES, None)
             self.monitor.connect("changed", self.changed)
         except GLib.Error as e:
-            print(f"hks-shell notification file monitor: {e}", file=sys.stderr)
+            print(f"macos-shell notification file monitor: {e}", file=sys.stderr)
             # Retry only on systems without a working file monitor.
             self.pending = GLib.timeout_add_seconds(30, self.refresh)
 
@@ -531,7 +531,7 @@ class Store:
             try:
                 installed = discover_apps()
             except Exception as e:
-                print(f"hks-shell application discovery: {e}", file=sys.stderr)
+                print(f"macos-shell application discovery: {e}", file=sys.stderr)
                 installed = None
             GLib.idle_add(self.scanned, installed)
 
@@ -584,7 +584,7 @@ class Store:
             self.publish()
             os.unlink(marker)
         except (OSError, sqlite3.Error) as e:
-            print(f"hks-shell notification history: {e}", file=sys.stderr)
+            print(f"macos-shell notification history: {e}", file=sys.stderr)
 
 
 class Server:
@@ -603,12 +603,12 @@ class Server:
         self.prefs = {}
         self.timer = None
         self.config_path = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"),
-                                        "hks-shell", "config.toml")
+                                        "macos-shell", "config.toml")
         self.store = None
         try:
             self.store = Store()
         except (OSError, sqlite3.Error) as e:
-            print(f'hks-shell notification history: {e}', file=sys.stderr)
+            print(f'macos-shell notification history: {e}', file=sys.stderr)
 
         self.config_watch = ConfigWatch(self.config_path, self.on_config)
         self.on_config()
@@ -718,7 +718,7 @@ class Server:
             try:
                 self.store.set_configured(set(apps) if isinstance(apps, dict) else set())
             except (OSError, sqlite3.Error) as e:
-                print(f"hks-shell notification history: {e}", file=sys.stderr)
+                print(f"macos-shell notification history: {e}", file=sys.stderr)
         for ident, item in self.visible():
             if not self.banners(item["key"]):
                 self.close(ident, 4)
@@ -770,7 +770,7 @@ class Server:
                                   self.on_view, self.view)
                 self.last_snapshot = None
             except OSError as e:
-                print(f"hks-shell notification renderer: {e}", file=sys.stderr)
+                print(f"macos-shell notification renderer: {e}", file=sys.stderr)
                 self.view_retry = now + 3
                 return
         plain = self.snapshot(False)
@@ -834,7 +834,7 @@ class Server:
                 invocation.return_value(GLib.Variant("(as)", (["body", "actions", "icon-static"],)))
                 return
             if method == "GetServerInformation":
-                invocation.return_value(GLib.Variant("(ssss)", ("hks-shell", "hks-shell", "0.1.0", "1.2")))
+                invocation.return_value(GLib.Variant("(ssss)", ("macos-shell", "macos-shell", "0.1.0", "1.2")))
                 return
             if method == "CloseNotification":
                 ident, = params.unpack()
@@ -871,7 +871,7 @@ class Server:
                 try:
                     self.store.remember(key,item,self.allowed(canonical) and self.flag("history") and self.app_flag(canonical,"history") and not hints.get("transient",False))
                 except (OSError,sqlite3.Error) as e:
-                    print(f"hks-shell notification history: {e}",file=sys.stderr)
+                    print(f"macos-shell notification history: {e}",file=sys.stderr)
             if self.banners(canonical):
                 item["icon"] = self.images.image(hints) or item["icon"]
                 self.put_banner(ident,item)
@@ -882,7 +882,7 @@ class Server:
                 self.emit("NotificationClosed","(uu)",(ident,4))
             self.update()
         except Exception as e:
-            print(f"hks-shell notification method {method}: {e}", file=sys.stderr)
+            print(f"macos-shell notification method {method}: {e}", file=sys.stderr)
             # Do not return twice if a post-reply UI update failed.
             try:
                 invocation.return_dbus_error(NAME + ".Failed", "Notification method failed")
@@ -943,7 +943,7 @@ def main():
         "org.freedesktop.DBus", "RequestName", GLib.Variant("(su)", (NAME, 4)),
         GLib.VariantType.new("(u)"), Gio.DBusCallFlags.NONE, 3000, None)
     if reply.unpack()[0] != 1:
-        print("hks-shell notifications: another daemon owns org.freedesktop.Notifications", file=sys.stderr)
+        print("macos-shell notifications: another daemon owns org.freedesktop.Notifications", file=sys.stderr)
         return 1
     Server(sys.argv[1], bus).run()
     return 0

@@ -1,4 +1,4 @@
-// hks-shell glass mask — GPU port of the former SHM render_glass().
+// macos-shell glass mask — GPU port of the former SHM render_glass().
 // Draws the V3 continuous contour and a restrained inner edge, output as
 // PREMULTIPLIED alpha. Background blur is requested separately through Wayland.
 

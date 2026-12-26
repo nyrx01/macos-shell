@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
-url=${HKS_REPO_URL:-https://github.com/nyrx01/hks-shell.git}
-dest=${HKS_DEST:-$HOME/hks-shell}
+url=${HKS_REPO_URL:-https://github.com/nyrx01/macos-shell.git}
+dest=${HKS_DEST:-$HOME/macos-shell}
 tag=${HKS_RELEASE_TAG:-v0.1.0}
 if ! command -v git >/dev/null; then
     echo 'Install git using your package manager and run again.' >&2

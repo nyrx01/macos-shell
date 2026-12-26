@@ -19,7 +19,7 @@ use wayland_protocols::ext::background_effect::v1::client::{
 };
 use wayland_protocols::wp::viewporter::client::{wp_viewport, wp_viewporter};
 
-pub(crate) const NAMESPACE: &str = "hks-shell-hotbar";
+pub(crate) const NAMESPACE: &str = "macos-shell-hotbar";
 const HEIGHT: i32 = 30;
 
 #[derive(Default)]

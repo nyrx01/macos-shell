@@ -1,8 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- The executable, configuration, state, Niri profiles and IPC endpoint now use
+  `macos-shell`. See [One-time migration](INSTALL.md#one-time-migration).
+- Full Shell includes the optional top panel and a command to set up its
+  live background blur on Niri.
+
 ## 0.1.0 — 2026-12-17
 
-First public release of hks-shell, with two installation editions.
+First public release of macos-shell, with two installation editions.
 
 ### Launcher (both editions)
 

@@ -78,7 +78,8 @@ fn config_stamp(path: &std::path::Path) -> Option<ConfigStamp> {
 #[cfg(test)]
 #[test]
 fn config_stamp_detects_atomic_replacement() {
-    let path = std::env::temp_dir().join(format!("hks-shell-config-stamp-{}", std::process::id()));
+    let path =
+        std::env::temp_dir().join(format!("macos-shell-config-stamp-{}", std::process::id()));
     let replacement = path.with_extension("new");
     std::fs::write(&path, "theme = \"light\"").unwrap();
     let before = config_stamp(&path).unwrap();

@@ -54,10 +54,10 @@ for graphical development. Other compositors may have different blur, scaling
 and clipboard support. X11 is not supported.
 
 Install the [platform prerequisites](INSTALL.md#requirements), then clone
-the v0.1.0 release tag with Git and choose one edition.
+the current branch with Git and choose one edition.
 
 ```bash
-git clone --branch v0.1.0 https://github.com/nyrx01/macos-shell.git
+git clone --branch main https://github.com/nyrx01/macos-shell.git
 cd macos-shell
 bash install.sh --full
 ```
@@ -71,7 +71,7 @@ To install only the launcher instead, run `bash install.sh --launcher`.
 
 Both production editions exclude experimental lab windows. Reinstall with the other flag to switch editions; updates without a flag preserve the selected edition. A fresh install defaults to Full Shell.
 
-> The repository is named `macos-shell`; current builds still use their existing executable, configuration and state paths. The commands below reflect those actual paths.
+> **Upgrading from the previous name?** Follow the [one-time migration](INSTALL.md#one-time-migration) before installing. The executable, user directories, Niri identifiers and IPC socket now use `macos-shell`.
 
 The installer builds from the checked-in Cargo lockfile, installs into
 `~/.local/bin`, preserves existing configuration and never edits compositor
@@ -82,7 +82,7 @@ The installer runs [diagnostics](INSTALL.md#diagnostics) after copying the
 files. You can repeat the check in your Wayland session at any time.
 
 ```bash
-~/.local/bin/hks-shell --doctor
+~/.local/bin/macos-shell --doctor
 ```
 
 Check any `[FAIL]` lines first. A `[WARN]` identifies a degraded feature or a
@@ -91,26 +91,26 @@ configuration issue. Diagnostics leave the running launcher and settings alone.
 ## Usage
 
 ```bash
-~/.local/bin/hks-shell --daemon
+~/.local/bin/macos-shell --daemon
 ```
 
-Run `~/.local/bin/hks-shell` again to toggle the launcher. Bind this command
+Run `~/.local/bin/macos-shell` again to toggle the launcher. Bind this command
 to a compositor shortcut (for example Mod+R). If the daemon is not already
 running, a bare invocation starts it and opens the launcher.
 
-In Full Shell edition, search for **Settings** (or `hks-shell settings`, `preferences`, `настройки`)
+In Full Shell edition, search for **Settings** (or `macos-shell settings`, `preferences`, `настройки`)
 in All or Apps mode and press Enter to open the native settings window.
-It can also be started with `~/.local/bin/hks-shell --settings`.
+It can also be started with `~/.local/bin/macos-shell --settings`.
 Close it using the compositor's usual close-window shortcut.
 
-Run `~/.local/bin/hks-shell --hotbar` in Full Shell for an empty top panel
+Run `~/.local/bin/macos-shell --hotbar` in Full Shell for an empty top panel
 on the output chosen by the compositor. It reserves 30 logical pixels, takes
 its glass color from the current theme at startup and leaves input alone.
 Press Ctrl+C to remove it. The launcher daemon does not start the panel.
 
-On Niri, run `~/.local/bin/hks-shell --setup-hotbar` once if the panel
+On Niri, run `~/.local/bin/macos-shell --setup-hotbar` once if the panel
 shows wallpaper through windows in overview. This adds `xray false` for
-the hotbar to the managed `hks-shell-system-glass.kdl` profile, validates
+the hotbar to the managed `macos-shell-system-glass.kdl` profile, validates
 the candidate configuration and asks Niri to reload. Existing glass
 preferences are preserved. The command exits after setup. Run `--hotbar`
 separately if the panel is not already open.
@@ -182,8 +182,8 @@ it retries with a background scan every minute. Recent apps are resolved by
 desktop ID against the current catalogue. Older history entries appear only
 when their command and title still match an installed application.
 
-Recent app IDs and ranking data live under `$XDG_STATE_HOME/hks-shell`.
-An unset, empty or relative state root falls back to `~/.local/state/hks-shell`.
+Recent app IDs and ranking data live under `$XDG_STATE_HOME/macos-shell`.
+An unset, empty or relative state root falls back to `~/.local/state/macos-shell`.
 The `usage` file associates app and file IDs with normalized search terms
 of up to 32 characters. Clipboard and calculator results do not contribute
 to ranking history. New writes replace `usage` and `recent-apps` with
@@ -211,8 +211,8 @@ Use `HKS_LOG=debug` to see the chosen output, size and scale.
 
 ## Configuration
 
-Edit `~/.config/hks-shell/config.toml` (or
-`$XDG_CONFIG_HOME/hks-shell/config.toml`). The reference configuration is
+Edit `~/.config/macos-shell/config.toml` (or
+`$XDG_CONFIG_HOME/macos-shell/config.toml`). The reference configuration is
 [config/default.toml](config/default.toml). Existing configurations are not
 overwritten on update. Both `light` and `dark` override legacy tint, opacity,
 outline and shadow settings. Launcher width (540 logical px), corner radius
@@ -337,8 +337,8 @@ the included `nix-shell` for the Rust build.
 
 ```bash
 cargo build --release --locked --features lab
-./target/release/hks-shell --scene-preview
-./target/release/hks-shell --glass-lab-scene
+./target/release/macos-shell --scene-preview
+./target/release/macos-shell --glass-lab-scene
 ```
 
 These windows need a Wayland session and GPU. `launcher-only` takes precedence

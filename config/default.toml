@@ -1,12 +1,12 @@
-# hks-shell configuration — defaults
+# macos-shell configuration — defaults
 # ============================================================================
-# Copy this file to  ~/.config/hks-shell/config.toml  and edit. Every key is
+# Copy this file to  ~/.config/macos-shell/config.toml  and edit. Every key is
 # optional; omitted keys use the values shown here. Values below equal the
 # built-in defaults, so an empty or missing file reproduces the shipped look.
 #
 # Only CLIENT-owned knobs live here. The liquid-glass optics rendered by the
 # compositor (blur / refraction / edge width / chromatic aberration / shadow)
-# are configured in  config/niri/hks-shell.kdl  and are NOT read by the client.
+# are configured in  config/niri/macos-shell.kdl  and are NOT read by the client.
 # ============================================================================
 
 # Built-in material/color preset. Outer geometry is fixed in code.

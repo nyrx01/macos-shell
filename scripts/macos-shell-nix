@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
-data="${XDG_DATA_HOME:-$HOME/.local/share}/hks-shell"
-cache="${XDG_CACHE_HOME:-$HOME/.cache}/hks-shell"
+data="${XDG_DATA_HOME:-$HOME/.local/share}/macos-shell"
+cache="${XDG_CACHE_HOME:-$HOME/.cache}/macos-shell"
 mkdir -p "$cache"
 valid() {
     local entry
@@ -19,4 +19,4 @@ if ! valid; then
     mv -fT -- "$tmp" "$cache/nix-library-path"
 fi
 export LD_LIBRARY_PATH="$(cat "$cache/nix-library-path")${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-exec "$data/hks-shell-bin" "$@"
+exec "$data/macos-shell-bin" "$@"

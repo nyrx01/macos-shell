@@ -1,12 +1,12 @@
 [package]
-name = "hks-shell-liquid-lab"
+name = "macos-shell-liquid-lab"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.99"
 publish = false
 
 [[bin]]
-name = "hks-shell-liquid-lab"
+name = "macos-shell-liquid-lab"
 path = "../../src/main.rs"
 
 [features]

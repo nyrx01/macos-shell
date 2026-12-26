@@ -6,10 +6,10 @@ use std::{
     process::Command,
 };
 
-const NAME: &str = "hks-shell-system-glass.kdl";
+const NAME: &str = "macos-shell-system-glass.kdl";
 #[cfg(test)]
-const INCLUDE: &str = "include \"hks-shell-system-glass.kdl\"";
-const HEADER: &str = "// Managed by hks-shell: system glass style\n";
+const INCLUDE: &str = "include \"macos-shell-system-glass.kdl\"";
+const HEADER: &str = "// Managed by macos-shell: system glass style\n";
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Backend {
@@ -21,7 +21,7 @@ pub(crate) enum Backend {
 // Also ship this rule in the Full Shell include. A source build can use
 // the managed glass profile without installing the compositor fragment.
 const SETTINGS_RULE: &str = r#"window-rule {
-    match app-id="^hks-shell-settings$"
+    match app-id="^macos-shell-settings$"
     draw-border-with-background false
     shadow {
         draw-behind-window false
@@ -32,7 +32,7 @@ const SETTINGS_RULE: &str = r#"window-rule {
 // Niri defaults to sampling the wallpaper for a client blur request. Use the
 // live scene for the hotbar and leave the blur region under client control.
 const HOTBAR_RULE: &str = r#"layer-rule {
-    match namespace="^hks-shell-hotbar$"
+    match namespace="^macos-shell-hotbar$"
     background-effect {
         xray false
     }
@@ -72,7 +72,7 @@ fn lg_launcher(liquid: bool) -> String {
     let radius = crate::config::CORNER_RADIUS;
     format!(
         r#"layer-rule {{
-    match namespace="^hks-shell-continuous$"
+    match namespace="^macos-shell-continuous$"
     geometry-corner-radius {radius}
     background-effect {{
         xray false
@@ -95,7 +95,7 @@ fn optical_profile(liquid: bool) -> String {
         "    background-effect {{\n        xray false\n        liquid-glass {{\n            refraction-strength {strength}\n            power-factor 3.0\n            refraction-power 1.0\n            glow-weight {glow}\n            glow-bias 0.0\n            edge-lighting {edge}\n            fringing 0.0\n            refraction-dilute 0.0\n            dilute-strength 0.0\n            dilute-fringing 0.0\n            physical-refraction 0.0\n            lens-distortion 0.0\n            brightness 1.0\n            contrast 1.0\n            saturation 1.0\n            vibrancy 0.0\n            adaptive-dim 0.0\n            adaptive-boost 0.0\n            edge-padding 0.0\n        }}\n    }}\n"
     );
     format!(
-        "layer-rule {{\n    match namespace=\"^hks-shell(-continuous|-notifications)?$\"\n{optics}}}\nwindow-rule {{\n    match app-id=\"^hks-shell-settings$\"\n{optics}}}\n"
+        "layer-rule {{\n    match namespace=\"^macos-shell(-continuous|-notifications)?$\"\n{optics}}}\nwindow-rule {{\n    match app-id=\"^macos-shell-settings$\"\n{optics}}}\n"
     )
 }
 // Both settings workers can edit config.kdl. Serialize their read/validate/
@@ -274,9 +274,9 @@ pub(crate) fn setup_hotbar() -> Result<PathBuf, String> {
 
 // Separate include, scoped only to the test lens. Never alter global blur.
 #[cfg(feature = "lab")]
-const LAB_NAME: &str = "hks-shell-glass-lab.kdl";
+const LAB_NAME: &str = "macos-shell-glass-lab.kdl";
 #[cfg(feature = "lab")]
-const LAB_HEADER: &str = "// Managed by hks-shell: Glass Lab only\n";
+const LAB_HEADER: &str = "// Managed by macos-shell: Glass Lab only\n";
 #[cfg(feature = "lab")]
 fn lab_profile(backend: Backend) -> String {
     let optical = match backend {
@@ -305,7 +305,7 @@ fn lab_profile(backend: Backend) -> String {
         .into(),
     };
     format!(
-        "{LAB_HEADER}window-rule {{\n    match app-id=\"^hks-shell-glass-lab-liquid$\"\n    open-floating true\n    focus-ring {{ off; }}\n    border {{ off; }}\n    shadow {{ off; }}\n    geometry-corner-radius 48\n    background-effect {{\n        blur false\n        xray false\n        noise 0.0\n{optical}    }}\n}}\n"
+        "{LAB_HEADER}window-rule {{\n    match app-id=\"^macos-shell-glass-lab-liquid$\"\n    open-floating true\n    focus-ring {{ off; }}\n    border {{ off; }}\n    shadow {{ off; }}\n    geometry-corner-radius 48\n    background-effect {{\n        blur false\n        xray false\n        noise 0.0\n{optical}    }}\n}}\n"
     )
 }
 #[cfg(feature = "lab")]
@@ -355,7 +355,7 @@ fn install_profile<T>(
         Ok(m) if m.file_type().is_file() => {
             let s = fs::read_to_string(&target).map_err(err)?;
             if !s.starts_with(header) {
-                return Err("Existing glass profile is not managed by hks-shell".into());
+                return Err("Existing glass profile is not managed by macos-shell".into());
             }
             Some(s)
         }
@@ -397,7 +397,7 @@ fn install_profile<T>(
             return Err("Glass profile changed externally; retry".into());
         }
         if original != next_main {
-            let backup = parent.join("config.kdl.hks-shell-glass.bak");
+            let backup = parent.join("config.kdl.macos-shell-glass.bak");
             match stage(&backup, &original, Some(meta.permissions())) {
                 Ok(()) => {}
                 Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {}
@@ -440,7 +440,7 @@ mod tests {
         assert!(HOTBAR_RULE.contains(&format!(r#"match namespace="^{namespace}$""#)));
         assert!(HOTBAR_RULE.contains("xray false"));
         assert!(!HOTBAR_RULE.contains("blur "));
-        assert!(include_str!("../config/niri/hks-shell.kdl").contains(HOTBAR_RULE));
+        assert!(include_str!("../config/niri/macos-shell.kdl").contains(HOTBAR_RULE));
         assert!(!include_str!("../config/niri/launcher.kdl").contains(namespace));
         for liquid in [false, true] {
             assert!(profile(liquid).contains(HOTBAR_RULE));
@@ -449,11 +449,11 @@ mod tests {
 
     #[test]
     fn settings_focus_decoration_stays_outside_the_sidebar() {
-        assert!(include_str!("../config/niri/hks-shell.kdl").contains(SETTINGS_RULE));
-        assert!(!include_str!("../config/niri/launcher.kdl").contains("hks-shell-settings"));
+        assert!(include_str!("../config/niri/macos-shell.kdl").contains(SETTINGS_RULE));
+        assert!(!include_str!("../config/niri/launcher.kdl").contains("macos-shell-settings"));
         for liquid in [true, false] {
             let text = profile(liquid);
-            assert!(text.contains(r#"match app-id="^hks-shell-settings$""#));
+            assert!(text.contains(r#"match app-id="^macos-shell-settings$""#));
             assert!(text.contains("draw-border-with-background false"));
             assert!(text.contains("draw-behind-window false"));
         }
@@ -462,7 +462,7 @@ mod tests {
     #[test]
     fn lg_only_refracts_the_region_aware_launcher() {
         let liquid = lg_launcher(true);
-        assert!(liquid.contains(r#"namespace="^hks-shell-continuous$""#));
+        assert!(liquid.contains(r#"namespace="^macos-shell-continuous$""#));
         assert!(liquid.contains("geometry-corner-radius 27\n"));
         for setting in [
             "refraction 100",
@@ -514,7 +514,7 @@ mod tests {
         assert!(frost.contains("refraction-strength 0.0"));
         assert!(frost.contains("lens-distortion 0.0"));
         assert!(liquid.contains("refraction-strength 3.0"));
-        assert!(liquid.contains("hks-shell-settings"));
+        assert!(liquid.contains("macos-shell-settings"));
         assert!(!liquid.contains("blur true"));
     }
     #[cfg(feature = "lab")]
@@ -528,7 +528,7 @@ mod tests {
         assert!(lg.contains("blur false"));
         assert!(!lg.contains("layer-rule"));
         assert!(!lg.contains("passes "));
-        assert!(plain.contains("hks-shell-glass-lab-liquid"));
+        assert!(plain.contains("macos-shell-glass-lab-liquid"));
         assert!(plain.contains("blur false"));
         assert!(optical.contains("blur false"));
         assert!(!plain.contains("liquid-glass {"));

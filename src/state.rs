@@ -18,7 +18,7 @@ fn resolve(xdg: Option<&Path>, home: Option<&Path>) -> Option<PathBuf> {
             home.filter(|p| p.is_absolute())
                 .map(|p| p.join(".local/state"))
         })
-        .map(|p| p.join("hks-shell"))
+        .map(|p| p.join("macos-shell"))
 }
 
 /// Create the temporary file exclusively and set its mode before writing.
@@ -59,13 +59,13 @@ mod tests {
         for value in [None, Some(Path::new("")), Some(Path::new("relative"))] {
             assert_eq!(
                 resolve(value, home).unwrap(),
-                Path::new("/home/test/.local/state/hks-shell")
+                Path::new("/home/test/.local/state/macos-shell")
             );
             assert!(resolve(value, Some(Path::new("."))).is_none());
         }
         assert_eq!(
             resolve(Some(Path::new("/state")), None).unwrap(),
-            Path::new("/state/hks-shell")
+            Path::new("/state/macos-shell")
         );
     }
 

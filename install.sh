@@ -2,8 +2,8 @@
 set -euo pipefail
 repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 bin="$HOME/.local/bin"
-data="${XDG_DATA_HOME:-$HOME/.local/share}/hks-shell"
-config="${XDG_CONFIG_HOME:-$HOME/.config}/hks-shell"
+data="${XDG_DATA_HOME:-$HOME/.local/share}/macos-shell"
+config="${XDG_CONFIG_HOME:-$HOME/.config}/macos-shell"
 usage() {
     printf '%s\n' 'Usage: bash install.sh [--launcher | --full]' \
         '  --launcher  Standalone launcher; no notification service or system settings UI.' \
@@ -31,7 +31,7 @@ if [[ $profile == launcher ]]; then
     build_args+=(--no-default-features --features launcher-only)
     build_cmd+=' --no-default-features --features launcher-only'
 fi
-printf 'Installing hks-shell edition: %s\n' "$profile"
+printf 'Installing macos-shell edition: %s\n' "$profile"
 id=unknown
 family=
 if [[ -r /etc/os-release ]]; then
@@ -49,7 +49,7 @@ esac
 cd "$repo"
 if [[ $platform == nix ]]; then
     command -v nix-shell >/dev/null || { echo 'nix-shell is required on NixOS.' >&2; exit 1; }
-    nix-shell "$repo/shell.nix" --run "bash scripts/check_rust_version.sh && $build_cmd && test \"\$(target/release/hks-shell --edition)\" = $profile"
+    nix-shell "$repo/shell.nix" --run "bash scripts/check_rust_version.sh && $build_cmd && test \"\$(target/release/macos-shell --edition)\" = $profile"
 else
     missing=0
     for tool in cargo rustc cc pkg-config; do
@@ -78,7 +78,7 @@ else
     fi
     bash scripts/check_rust_version.sh
     cargo build "${build_args[@]}"
-    [[ $(target/release/hks-shell --edition) == "$profile" ]] || {
+    [[ $(target/release/macos-shell --edition) == "$profile" ]] || {
         echo 'Built executable did not pass the edition check.' >&2
         exit 1
     }
@@ -95,10 +95,10 @@ put() {
 }
 if [[ $platform == nix ]]; then
     put 644 shell.nix "$data/shell.nix"
-    put 755 scripts/hks-shell-nix "$bin/hks-shell"
-    executable="$data/hks-shell-bin"
+    put 755 scripts/macos-shell-nix "$bin/macos-shell"
+    executable="$data/macos-shell-bin"
 else
-    executable="$bin/hks-shell"
+    executable="$bin/macos-shell"
 fi
 put 644 LICENSE "$data/LICENSE"
 put 644 assets/fonts/OFL.txt "$data/Inter-OFL.txt"
@@ -107,7 +107,7 @@ if [[ $profile == launcher ]]; then
     # Remove only the previously installed helper, not user state/history.
     rm -f -- "$data/notification-bridge.py"
 else
-    put 644 config/niri/hks-shell.kdl "$data/niri.kdl"
+    put 644 config/niri/macos-shell.kdl "$data/niri.kdl"
     put 644 scripts/notification-bridge.py "$data/notification-bridge.py"
 fi
 profile_tmp=$(mktemp "$data/install-profile.XXXXXX")
@@ -118,19 +118,19 @@ if [[ ! -e "$config/config.toml" && ! -L "$config/config.toml" ]]; then
     (set -o noclobber; cat config/default.toml > "$config/config.toml")
 fi
 # Publish the executable last. Its inode is the running daemon's update signal.
-put 755 target/release/hks-shell "$executable"
-printf 'Installed: %s/hks-shell (%s edition)\n' "$bin" "$profile"
+put 755 target/release/macos-shell "$executable"
+printf 'Installed: %s/macos-shell (%s edition)\n' "$bin" "$profile"
 case ":$PATH:" in
     *":$bin:"*) ;;
     *) printf 'Add to your login environment: export PATH="$HOME/.local/bin:$PATH"\n' ;;
 esac
 # Installation can run over SSH or before the compositor is started.
 # Keep the verified binary and show how to retry the read-only checks.
-if ! "$bin/hks-shell" --doctor
+if ! "$bin/macos-shell" --doctor
 then
-    printf 'Installed successfully. Check the failures above and rerun %s/hks-shell --doctor in your Wayland session.\n' "$bin" >&2
+    printf 'Installed successfully. Check the failures above and rerun %s/macos-shell --doctor in your Wayland session.\n' "$bin" >&2
 fi
-printf 'Start: %s/hks-shell --daemon\n' "$bin"
+printf 'Start: %s/macos-shell --daemon\n' "$bin"
 printf 'Niri visual fragment: %s/niri.kdl\n' "$data"
 echo 'Compositor configuration was not modified. See INSTALL.md.'
 echo 'Switch editions by rerunning install.sh --launcher or --full.'

@@ -10,7 +10,7 @@ work=$(mktemp -d "$XDG_RUNTIME_DIR/outputs.XXXXXX")
 log="$work/launcher.log"
 mkdir -p "$work/home"
 swaymsg output HEADLESS-1 mode 1280x720 position 0 0 scale 1
-if [[ $(target/debug/hks-shell --edition) == full ]]
+if [[ $(target/debug/macos-shell --edition) == full ]]
 then
     # Check the panel before adding a second output so the target is unambiguous.
     HOME="$work/home" python3 - <<'PY'
@@ -31,7 +31,7 @@ def check_work_area(top):
         time.sleep(0.05)
     raise AssertionError((actual, expected))
 
-with subprocess.Popen(["target/debug/hks-shell", "--hotbar"]) as panel:
+with subprocess.Popen(["target/debug/macos-shell", "--hotbar"]) as panel:
     try:
         check_work_area(30)
         subprocess.run(["swaymsg", "output", "HEADLESS-1", "scale", "1.2"], check=True)
@@ -61,7 +61,7 @@ layout="$((1280 + width)),$height"
 
 launcher_env=(HOME="$work/home" XDG_RUNTIME_DIR="$work" XDG_DATA_HOME="$work/data"
     XDG_CONFIG_HOME="$work/config" XDG_STATE_HOME="$work/state" HKS_LOG=trace HKS_PROFILE=1)
-env "${launcher_env[@]}" target/debug/hks-shell >"$log" 2>&1 &
+env "${launcher_env[@]}" target/debug/macos-shell >"$log" 2>&1 &
 pid=$!
 cleanup() {
     local rc=$?
@@ -102,7 +102,7 @@ check_output 1 'width=1280 height=720 top=324' 460,351 helloworld
 wtype -s 400 -k Escape
 sleep 1
 swaymsg focus output HEADLESS-2
-env "${launcher_env[@]}" target/debug/hks-shell
+env "${launcher_env[@]}" target/debug/macos-shell
 top=$((height * 45 / 100))
 check_output 2 "width=$width height=$height top=$top" "$((1280 + width / 2 - 180)),$((top + 27))" secondmonitor
 grep -F 'event=preferred_scale raw=144 ' "$log"

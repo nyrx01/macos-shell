@@ -77,7 +77,7 @@ pub enum ResultSource {
     FileName,
     Clipboard,
     Calculator,
-    /// Built-in hks-shell settings, launched from the current executable.
+    /// Built-in macos-shell settings, launched from the current executable.
     #[cfg(full_shell)]
     Settings,
     /// A non-selectable divider between the "recent" and "all" browse sections.

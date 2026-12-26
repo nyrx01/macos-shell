@@ -45,7 +45,7 @@ pub(crate) fn bridge_path() -> Option<std::path::PathBuf> {
                 .map(std::path::PathBuf::from)
                 .map(|p| p.join(".local/share"))
         })?;
-    let installed = data.join("hks-shell/notification-bridge.py");
+    let installed = data.join("macos-shell/notification-bridge.py");
     let script = if installed.is_file() {
         installed
     } else {

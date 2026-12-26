@@ -73,7 +73,7 @@ class ImageData(unittest.TestCase):
         hints = {"image-data": (1, 1, 3, False, 8, 3, [1, 2, 3])}
         first = images.image(hints)
         self.assertTrue(Path(first).is_file())
-        self.assertEqual(Path(first).parent.parent, Path(runtime.name) / "hks-shell")
+        self.assertEqual(Path(first).parent.parent, Path(runtime.name) / "macos-shell")
         self.assertEqual(Path(first).parent.stat().st_mode & 0o777, 0o700)
         self.assertEqual(first, images.image(hints))
         self.assertIsNone(images.image({"image-data": (1, 1, 3, False, 8, 3, [4, 5, 6])}))
@@ -213,7 +213,7 @@ class Policies(unittest.TestCase):
     def test_history_uses_only_absolute_roots(self):
         for root in ("", "relative"):
             with patch.dict(os.environ, {"XDG_STATE_HOME": root, "HOME": "/home/test"}):
-                self.assertEqual(bridge.state_dir(), "/home/test/.local/state/hks-shell")
+                self.assertEqual(bridge.state_dir(), "/home/test/.local/state/macos-shell")
         with patch.dict(os.environ, {"XDG_STATE_HOME": "relative", "HOME": "."}):
             with self.assertRaises(OSError):
                 bridge.state_dir()
@@ -290,7 +290,7 @@ class EventDrivenBridge(unittest.TestCase):
             "XDG_STATE_HOME": root, "XDG_CONFIG_HOME": os.path.join(root, "prefs"),
             "NIRI_SOCKET": "",
         }), patch.object(bridge.Store, "scan"):
-            link = Path(root, "prefs/hks-shell/config.toml")
+            link = Path(root, "prefs/macos-shell/config.toml")
             link.parent.mkdir(parents=True)
             a, b = Path(root, "a"), Path(root, "b")
             enabled = "[notifications]\ndnd = true\n"

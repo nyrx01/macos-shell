@@ -101,9 +101,9 @@ impl App {
         // Separate namespace prevents an old forced rounded blur/shadow rule
         // from overriding our client-defined shape.
         let namespace = if background_effect.is_some() {
-            "hks-shell-continuous"
+            "macos-shell-continuous"
         } else {
-            "hks-shell"
+            "macos-shell"
         };
         let padding = crate::geometry::SHADOW_PAD;
         log::debug!("event=surface_create namespace={namespace} shadow_padding={padding}");

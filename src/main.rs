@@ -53,7 +53,7 @@ fn gpu_prewarm_enabled() -> bool {
 
 #[cfg(not(full_shell))]
 fn run_component(_: &str) {
-    eprintln!("hks-shell: this component requires the Full Shell edition");
+    eprintln!("macos-shell: this component requires the Full Shell edition");
     std::process::exit(2);
 }
 
@@ -63,7 +63,7 @@ fn run_component(component: &str) {
         "--setup-hotbar" => match system_glass::setup_hotbar() {
             Ok(path) => println!("Hotbar rule verified in {}", path.display()),
             Err(error) => {
-                eprintln!("hks-shell: hotbar setup failed: {error}");
+                eprintln!("macos-shell: hotbar setup failed: {error}");
                 std::process::exit(1);
             }
         },
@@ -74,7 +74,7 @@ fn run_component(component: &str) {
         _ => window::lab::run(component),
         #[cfg(not(feature = "lab"))]
         _ => {
-            eprintln!("hks-shell: {component} requires a build with --features lab");
+            eprintln!("macos-shell: {component} requires a build with --features lab");
             std::process::exit(2);
         }
     }

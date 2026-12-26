@@ -9,7 +9,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("edition", choices=["full", "launcher-only"])
     parser.add_argument("--lab", action="store_true")
-    parser.add_argument("--dep-info", type=Path, default=Path("target/debug/hks-shell.d"))
+    parser.add_argument("--dep-info", type=Path, default=Path("target/debug/macos-shell.d"))
     args = parser.parse_args()
     # Cargo emits an absolute Makefile rule for the binary and all its inputs.
     rule = args.dep_info.read_text().replace("\\\n", " ").splitlines()[0]

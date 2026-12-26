@@ -645,7 +645,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "hks-shell"
+name = "macos-shell"
 version = "0.1.0"
 dependencies = [
  "bytemuck",

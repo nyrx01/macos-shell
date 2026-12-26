@@ -178,7 +178,7 @@ impl Renderer {
         .map_err(|error| format!("no suitable GPU adapter (check Vulkan driver): {error}"))?;
 
         let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
-            label: Some("hks-shell device"),
+            label: Some("macos-shell device"),
             required_features: gpu_profile::GpuProfile::features(&adapter),
             required_limits: wgpu::Limits {
                 max_texture_dimension_2d: adapter.limits().max_texture_dimension_2d,

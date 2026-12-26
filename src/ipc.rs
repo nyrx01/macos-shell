@@ -28,7 +28,7 @@ pub(crate) fn socket_path(runtime: Option<PathBuf>) -> io::Result<PathBuf> {
             "XDG_RUNTIME_DIR must be a private directory owned by this user (0700)",
         ));
     }
-    Ok(dir.join("hks-shell.sock"))
+    Ok(dir.join("macos-shell.sock"))
 }
 
 fn bind_or_notify(path: &Path, toggle: bool) -> io::Result<Option<UnixListener>> {

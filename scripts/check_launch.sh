@@ -26,8 +26,8 @@ trap cleanup EXIT
 
 # Use an isolated install, never the build artifact or a system path.
 mkdir -p "$work/data/applications" "$work/home/.local/bin"
-binary="$work/home/.local/bin/hks-shell"
-cp target/debug/hks-shell "$binary"
+binary="$work/home/.local/bin/macos-shell"
+cp target/debug/macos-shell "$binary"
 cat > "$work/hksprobe.pending" <<EOF
 [Desktop Entry]
 Type=Application
@@ -121,7 +121,7 @@ do
     sleep 0.1
 done
 grep -F 'event=activation_failed' "$log"
-if grep -q 'app:hksbroken' "$work/state/hks-shell/recent-apps" 2>/dev/null
+if grep -q 'app:hksbroken' "$work/state/macos-shell/recent-apps" 2>/dev/null
 then
     echo 'Failed launch entered recent history' >&2
     exit 1
@@ -131,10 +131,10 @@ mv "$work/hksprobe.pending" "$work/data/applications/hksprobe.desktop"
 # Replace the installed binary with the search surface still visible.
 # The old, now-unlinked worker must still be able to create a scope.
 pid=$(systemctl --user show --property=MainPID --value "$unit")
-socket="$XDG_RUNTIME_DIR/hks-shell.sock"
+socket="$XDG_RUNTIME_DIR/macos-shell.sock"
 inode=$(stat -c %i "$socket")
 [[ "$binary" -ef "/proc/$pid/exe" ]]
-cp target/debug/hks-shell "$binary.next"
+cp target/debug/macos-shell "$binary.next"
 mv -fT "$binary.next" "$binary"
 sleep 1.2
 [[ ! "$binary" -ef "/proc/$pid/exe" ]]
@@ -148,7 +148,7 @@ done
 wtype -s 400 "${erase[@]}" -s 200 -d 30 hksprobe -s 300 -k Return
 for _ in {1..150}
 do
-    if [[ -f "$work/ready" ]] && grep -Fxq 'app:hksprobe' "$work/state/hks-shell/recent-apps" 2>/dev/null
+    if [[ -f "$work/ready" ]] && grep -Fxq 'app:hksprobe' "$work/state/macos-shell/recent-apps" 2>/dev/null
     then
         break
     fi
@@ -161,7 +161,7 @@ then
 fi
 cat "$work/group"
 grep -Eq '/[^/]+\.scope$' "$work/group"
-grep -Fx 'app:hksprobe' "$work/state/hks-shell/recent-apps"
+grep -Fx 'app:hksprobe' "$work/state/macos-shell/recent-apps"
 # Closing the launcher should replace the service image, keep its PID
 # and listener, and continue to accept hotkeys on the same socket.
 for _ in {1..120}
@@ -184,7 +184,7 @@ done
 echo 'Replaced installed daemon in place and reopened via the original socket'
 # Replace once more. Escape dismisses the window while the second launch
 # is pending. The old daemon must consume the reply before switching images.
-cp target/debug/hks-shell "$binary.next"
+cp target/debug/macos-shell "$binary.next"
 mv -fT "$binary.next" "$binary"
 touch "$work/delay"
 wtype -s 400 -d 30 hksdelayed -s 300 -k Return -s 50 -k Escape
@@ -206,11 +206,11 @@ do
 done
 [[ -f "$work/resumed" && "$binary" -ef "/proc/$pid/exe" ]]
 [[ "$inode" == "$(stat -c %i "$socket")" ]]
-grep -Fx 'app:hksdelayed' "$work/state/hks-shell/recent-apps"
-grep -Fq $'q\tapp:hksdelayed\thksdelayed\t' "$work/state/hks-shell/usage"
+grep -Fx 'app:hksdelayed' "$work/state/macos-shell/recent-apps"
+grep -Fq $'q\tapp:hksdelayed\thksdelayed\t' "$work/state/macos-shell/usage"
 for store in recent-apps usage
 do
-    [[ $(stat -c %a "$work/state/hks-shell/$store") == 600 ]]
+    [[ $(stat -c %a "$work/state/macos-shell/$store") == 600 ]]
 done
 echo 'Recorded a delayed launch after Escape and before daemon replacement'
 systemctl --user is-active --quiet "$unit"

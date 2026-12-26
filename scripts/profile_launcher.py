@@ -1,4 +1,4 @@
-"""Profile one isolated hks-shell daemon on a Linux Wayland desktop."""
+"""Profile one isolated macos-shell daemon on a Linux Wayland desktop."""
 
 import argparse
 import collections
@@ -22,14 +22,14 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def build(launcher_only):
-    cmd = ["cargo", "build", "--release", "--locked", "--bin", "hks-shell",
+    cmd = ["cargo", "build", "--release", "--locked", "--bin", "macos-shell",
            "--message-format=json-render-diagnostics"]
     if launcher_only:
         cmd.extend(["--no-default-features", "--features", "launcher-only"])
     output = subprocess.check_output(cmd, cwd=ROOT, text=True)
     for line in output.splitlines():
         item = json.loads(line)
-        if item.get("executable") and item["target"]["name"] == "hks-shell":
+        if item.get("executable") and item["target"]["name"] == "macos-shell":
             return Path(item["executable"])
     raise RuntimeError("Cargo did not report a launcher binary")
 
@@ -354,10 +354,20 @@ def toggle(path):
         sock.sendall(b"toggle\n")
 
 
-def measure(child, path, cycles, idle_seconds, started):
+def daemon_socket(runtime):
+    # The reference binary can have a different package name. Only look in
+    # this test's fresh private runtime, never the desktop session.
+    sockets = [p for p in runtime.glob("*.sock") if not p.is_symlink() and p.is_socket()]
+    if len(sockets) != 1:
+        raise RuntimeError(f"Expected one isolated launcher socket, found {len(sockets)}")
+    return sockets[0]
+
+
+def measure(child, runtime, cycles, idle_seconds, started):
     events = Events(child.stderr)
     events.wait("ready", timeout=120)
     setup_ms = (time.monotonic() - started) * 1000
+    path = daemon_socket(runtime)
     proc = Path("/proc") / str(child.pid)
     samples = [memory(proc, "startup", 0)]
     checkpoints = {1, 10, cycles // 4, cycles // 2, cycles * 3 // 4, cycles}
@@ -430,7 +440,7 @@ def run(binary, display, cycles, idle_seconds, *, overrides=None):
                               stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
                               text=True, errors="replace") as child:
             try:
-                result = measure(child, runtime / "hks-shell.sock", cycles, idle_seconds, started)
+                result = measure(child, runtime, cycles, idle_seconds, started)
             finally:
                 # The desktop's own daemon and socket are never targeted.
                 child.terminate()

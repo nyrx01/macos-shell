@@ -6,7 +6,7 @@ struct Logger;
 
 impl Log for Logger {
     fn enabled(&self, metadata: &Metadata<'_>) -> bool {
-        metadata.target().starts_with("hks_shell") && metadata.level() <= log::max_level()
+        metadata.target().starts_with("macos_shell") && metadata.level() <= log::max_level()
     }
 
     fn log(&self, record: &Record<'_>) {
@@ -42,7 +42,7 @@ pub fn gpu_failure(event: &str, error: &str) {
 /// the failed operation without a panic or a backtrace on the user's desktop.
 pub(crate) fn wayland_failure(operation: &str, error: impl std::fmt::Display) -> ! {
     log::error!(
-        "event=wayland_failed operation={operation} error={:?} hint=\"Run hks-shell --doctor in your Wayland session\"",
+        "event=wayland_failed operation={operation} error={:?} hint=\"Run macos-shell --doctor in your Wayland session\"",
         error.to_string()
     );
     std::process::exit(1)

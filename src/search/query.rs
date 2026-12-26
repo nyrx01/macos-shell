@@ -213,8 +213,8 @@ mod tests {
 
     #[test]
     fn nested_relative_scope() {
-        let r = SearchRequest::build(Mode::Files, "in:Projects/hks-shell renderer");
-        assert_eq!(r.scope, Scope::In(home().join("Projects/hks-shell")));
+        let r = SearchRequest::build(Mode::Files, "in:Projects/macos-shell renderer");
+        assert_eq!(r.scope, Scope::In(home().join("Projects/macos-shell")));
         assert_eq!(r.term, "renderer");
     }
 

@@ -48,12 +48,13 @@ on every distribution. The reported development environment is Arch Linux.
 
 ## Install
 
-Use Git to check out the v0.1.0 release tag and choose one install command.
+Use Git to check out `main` for the renamed executable and choose one install command.
+For an existing installation, see [One-time migration](#one-time-migration) first.
 Keep the checkout for updates and removal.
 
 ```bash
-git clone --branch v0.1.0 https://github.com/nyrx01/hks-shell.git
-cd hks-shell
+git clone --branch main https://github.com/nyrx01/macos-shell.git
+cd macos-shell
 bash install.sh --launcher
 # Or install Full Shell
 bash install.sh --full
@@ -99,10 +100,10 @@ Both installer profiles exclude developer windows. To use one, build from
 the repository root with `cargo build --release --locked --features lab`.
 The `launcher-only` feature takes precedence if both features are enabled.
 
-Use `hks-shell --edition` to identify the installed executable without
+Use `macos-shell --edition` to identify the installed executable without
 starting a Wayland session. Both editions share the same config and history.
 Without flags, the installer preserves the selected edition using
-`$XDG_DATA_HOME/hks-shell/install-profile` (defaults to full on first install
+`$XDG_DATA_HOME/macos-shell/install-profile` (defaults to full on first install
 or migration from the old installer). The launcher fragment has only scoped
 layer rules, no global blur block. The full fragment retains its existing rules.
 An edition change takes effect at the [next daemon restart](#update). User
@@ -110,8 +111,8 @@ compositor rules, system settings and includes are not reverted automatically.
 
 Run as your regular user. The installer does not invoke sudo or change
 compositor configuration. It installs the executable or NixOS wrapper to
-`~/.local/bin/hks-shell`, the Niri fragment to
-`$XDG_DATA_HOME/hks-shell/niri.kdl` (default: `~/.local/share`), and copies
+`~/.local/bin/macos-shell`, the Niri fragment to
+`$XDG_DATA_HOME/macos-shell/niri.kdl` (default: `~/.local/share`), and copies
 the default configuration only if no user configuration exists.
 
 The launcher uses a local socket in `$XDG_RUNTIME_DIR`. Start it in a Wayland
@@ -127,8 +128,8 @@ or before login. The installation still completes. Repeat the check in a
 terminal inside the desktop session where you run the launcher.
 
 ```bash
-~/.local/bin/hks-shell --edition
-~/.local/bin/hks-shell --doctor
+~/.local/bin/macos-shell --edition
+~/.local/bin/macos-shell --doctor
 echo "$?"
 ```
 
@@ -140,7 +141,7 @@ own exit status so scripts can install before a compositor is running.
 
 | Check | What to do if it fails or warns |
 | --- | --- |
-| Runtime and IPC | Use a private `XDG_RUNTIME_DIR` owned by your user (0700). Inspect any non-socket file at `hks-shell.sock` before starting the daemon. |
+| Runtime and IPC | Use a private `XDG_RUNTIME_DIR` owned by your user (0700). Inspect any non-socket file at `macos-shell.sock` before starting the daemon. |
 | Wayland | Check `WAYLAND_DISPLAY` in the desktop session. The compositor must advertise `wl_compositor`, `zwlr_layer_shell_v1` and `wp_viewporter`. Blur, fractional scale and clipboard history depend on optional protocols. |
 | GPU | Check the Vulkan driver and any `WGPU_BACKEND` override. A CPU adapter means software rendering. Adapter selection alone does not test presentation or performance. |
 | Config | Check the reported line and types against [default.toml](config/default.toml). Diagnostics skip files over 1 MiB and leave all values intact. |
@@ -167,22 +168,22 @@ launcher for your compositor shortcut, independently of the source checkout.
 Example for default XDG paths (replace USER):
 
 ```kdl
-include "/home/USER/.local/share/hks-shell/niri.kdl"
-spawn-at-startup "/home/USER/.local/bin/hks-shell" "--daemon"
+include "/home/USER/.local/share/macos-shell/niri.kdl"
+spawn-at-startup "/home/USER/.local/bin/macos-shell" "--daemon"
 ```
 
 Inside your existing `binds` block:
 
 ```kdl
-Mod+R { spawn "/home/USER/.local/bin/hks-shell"; }
+Mod+R { spawn "/home/USER/.local/bin/macos-shell"; }
 ```
 
 Review the included fragment before adding it. In Full Shell edition, its global
 `blur` block affects other windows. If your configuration already defines
 global blur, merge the relevant settings rather than defining it twice.
 Remove conflicting forced blur/shadow rules for the
-`hks-shell-continuous` namespace: the client supplies the contour and draws
-its own exterior shadow. The legacy `hks-shell` namespace uses compositor
+`macos-shell-continuous` namespace: the client supplies the contour and draws
+its own exterior shadow. The legacy `macos-shell` namespace uses compositor
 rounding and shadow as a fallback.
 
 The Full Shell fragment keeps the border, focus ring and shadow outside
@@ -197,8 +198,8 @@ Wayland compositors may not offer equivalent blur or clipboard behavior.
 ## Appearance configuration
 
 The current defaults are maintained in [config/default.toml](config/default.toml).
-Edit your own file at `$XDG_CONFIG_HOME/hks-shell/config.toml` (default:
-`~/.config/hks-shell/config.toml`).
+Edit your own file at `$XDG_CONFIG_HOME/macos-shell/config.toml` (default:
+`~/.config/macos-shell/config.toml`).
 
 Choose `light` (the default) or `dark` for the built-in theme.
 
@@ -275,7 +276,7 @@ Example of the measured Stage 5 development configuration:
 
 ```bash
 HKS_FRAME_CALLBACKS=1 HKS_GPU_PREWARM=1 \
-  ~/.local/bin/hks-shell --daemon
+  ~/.local/bin/macos-shell --daemon
 ```
 
 GPU prewarming and renderer retention are enabled by default. Frame callbacks remain opt-in.
@@ -347,7 +348,7 @@ On NixOS use the included nix-shell environment. Full Shell provides
 For rendering history and the current performance checkpoint see
 [docs/scene-architecture.md](docs/scene-architecture.md). Earlier contour
 experiments are recorded in the Git history, including
-[the previous installation notes](https://github.com/nyrx01/hks-shell/blob/5886dda2ac88017a5d81bd6e20bd256cf0555fdd/INSTALL.md).
+[the previous installation notes](https://github.com/nyrx01/macos-shell/blob/5886dda2ac88017a5d81bd6e20bd256cf0555fdd/INSTALL.md).
 
 ### Sound settings (optional runtime tools)
 
@@ -357,4 +358,4 @@ PipeWire-Pulse server. The mixer uses a JSON-capable `pactl` (16 or newer).
 It opens the audio connection on the first visit to Sound and listens to
 `pactl subscribe`. If the subscription or a snapshot fails, the worker retries
 after five seconds. Microphone testing is opt-in. Alert preferences apply to
-hks-shell alone.
+macos-shell alone.

@@ -1,8 +1,8 @@
 # Appearance
 
-Settings → Appearance selects Light or Dark for hks-shell Settings, the launcher and newly opened notification banner windows. The selection is persisted as the root `theme` key in config.toml. The launcher daemon reloads the config automatically.
+Settings → Appearance selects Light or Dark for macos-shell Settings, the launcher and newly opened notification banner windows. The selection is persisted as the root `theme` key in config.toml. The launcher daemon reloads the config automatically.
 
-The same click writes `org.gnome.desktop.interface color-scheme` through GSettings (prefer-light or prefer-dark), verifies the value and reports failure separately from the shell setting. On Niri, applications using the GTK Settings portal can follow this preference. On Arch, install `gsettings-desktop-schemas` and `xdg-desktop-portal-gtk` if missing, and ensure the GTK Settings backend is selected. This does not forcibly overwrite GTK themes, Qt style configuration, apps' explicit theme choices, or Niri config. Older applications may not follow the preference. External theme changes are not automatically imported into hks-shell.
+The same click writes `org.gnome.desktop.interface color-scheme` through GSettings (prefer-light or prefer-dark), verifies the value and reports failure separately from the shell setting. On Niri, applications using the GTK Settings portal can follow this preference. On Arch, install `gsettings-desktop-schemas` and `xdg-desktop-portal-gtk` if missing, and ensure the GTK Settings backend is selected. This does not forcibly overwrite GTK themes, Qt style configuration, apps' explicit theme choices, or Niri config. Older applications may not follow the preference. External theme changes are not automatically imported into macos-shell.
 
 Launcher-specific controls now live in Settings → Launcher. The Launcher opacity slider previews the value from 35% to 100% and saves it to `glass.launcher_opacity` on release. Settings → Accessibility → Reduce Transparency forces fully opaque material without discarding the saved opacity. Corner radius and geometry remain read-only. The Launcher page uses shared smooth scrolling and one-third viewport bottom spacing.
 
@@ -54,21 +54,21 @@ Both styles request a backdrop region matching the launcher contour. In Settings
 | Frosted Glass | 3 passes, offset 3.0 | Diffusion only, lens off |
 | Liquid Glass | 1 pass, offset 1.5 | Convex lens with light diffusion (frost 1.8) |
 
-The global blur setting affects other blur-enabled windows and layers. The [niri-lg](https://github.com/nyrx01/niri-lg/tree/feature/hks-glass-26.04) lens rule matches only `hks-shell-continuous`. The compositor uses the client material region to exclude the shadow and unused transparent space. The 40 logical pixel bevel is capped at half the shorter side, or 27 pixels for a 54 pixel high launcher. The foreground is drawn over the refracted backdrop.
+The global blur setting affects other blur-enabled windows and layers. The [niri-lg](https://github.com/nyrx01/niri-lg/tree/feature/hks-glass-26.04) lens rule matches only `macos-shell-continuous`. The compositor uses the client material region to exclude the shadow and unused transparent space. The 40 logical pixel bevel is capped at half the shorter side, or 27 pixels for a 54 pixel high launcher. The foreground is drawn over the refracted backdrop.
 
 ### Compositor selection
 
-hks-shell validates the complete staged configuration with `niri validate`. It tries the niri-lg rule first, then the [Niri-glass](https://github.com/zaroutt/Niri-glass) extension, then ordinary Niri blur. Settings reports which Liquid profile was saved. Validation checks configuration compatibility. The running compositor must also support the selected profile.
+macos-shell validates the complete staged configuration with `niri validate`. It tries the niri-lg rule first, then the [Niri-glass](https://github.com/zaroutt/Niri-glass) extension, then ordinary Niri blur. Settings reports which Liquid profile was saved. Validation checks configuration compatibility. The running compositor must also support the selected profile.
 
 If your session uses a different binary or a separate configuration, point Settings at the matching paths. Both overrides are optional.
 
 ```sh
 HKS_NIRI_BIN=/absolute/path/to/niri \
 HKS_NIRI_CONFIG=/absolute/path/to/config.kdl \
-hks-shell --settings
+macos-shell --settings
 ```
 
-On first use the helper backs up the regular Niri config file and appends an include for `hks-shell-system-glass.kdl`. A failed validation leaves the live Niri files untouched. The shell preference is still saved. hks-shell never installs or replaces the compositor.
+On first use the helper backs up the regular Niri config file and appends an include for `macos-shell-system-glass.kdl`. A failed validation leaves the live Niri files untouched. The shell preference is still saved. macos-shell never installs or replaces the compositor.
 
 ### Liquid header optics refinement
 
@@ -79,12 +79,12 @@ The Liquid search and navigation capsules share the preview tint. The shader com
 The four developer commands require Full Shell with the `lab` feature.
 The installer omits them from both editions. Build the developer binary
 from the repository root with `cargo build --release --locked --features lab`.
-Run `./target/release/hks-shell --glass-lab` to move a 240 × 96 lens over real windows. Drag with the left mouse button. Right-click or press Escape to close. Use `--glass-lab-flat` for the plain 28% opacity reference.
+Run `./target/release/macos-shell --glass-lab` to move a 240 × 96 lens over real windows. Drag with the left mouse button. Right-click or press Escape to close. Use `--glass-lab-flat` for the plain 28% opacity reference.
 
-The optical lab refreshes a separate validated include, `hks-shell-glass-lab.kdl`, scoped to `hks-shell-glass-lab-liquid`. It leaves the global blur profile alone. The Wayland blur region stays unset because an explicitly empty region can suppress the entire background effect. On niri-lg the lens uses the launcher optics with zero frost so the bend is easy to inspect. Niri-glass uses its own optical rule. Stock Niri shows a clear capsule with a client-side rim and logs that desktop refraction is unavailable.
+The optical lab refreshes a separate validated include, `macos-shell-glass-lab.kdl`, scoped to `macos-shell-glass-lab-liquid`. It leaves the global blur profile alone. The Wayland blur region stays unset because an explicitly empty region can suppress the entire background effect. On niri-lg the lens uses the launcher optics with zero frost so the bend is easy to inspect. Niri-glass uses its own optical rule. Stock Niri shows a clear capsule with a client-side rim and logs that desktop refraction is unavailable.
 
 ### Local refraction test scene (stock Niri)
-`./target/release/hks-shell --glass-lab-scene` opens a separate 880×520 logical-pixel window containing a 240×96 draggable lens over color bands, a grid and light/dark text. The WGPU renderer snapshots the actual painter-ordered local background and samples it with an analytic circular capsule SDF and smooth 14px bevel displacement (18px coefficient). The lab samples the unblurred texture directly, with thin directional rim highlights and 3.5% tint. Space toggles refraction for A/B comparison; drag the capsule with the left button, drag outside it to move the window, Escape or right click closes. No compositor modification or desktop capture; the effect applies only inside this test window. Existing launcher, settings and desktop glass modes remain unchanged.
+`./target/release/macos-shell --glass-lab-scene` opens a separate 880×520 logical-pixel window containing a 240×96 draggable lens over color bands, a grid and light/dark text. The WGPU renderer snapshots the actual painter-ordered local background and samples it with an analytic circular capsule SDF and smooth 14px bevel displacement (18px coefficient). The lab samples the unblurred texture directly, with thin directional rim highlights and 3.5% tint. Space toggles refraction for A/B comparison; drag the capsule with the left button, drag outside it to move the window, Escape or right click closes. No compositor modification or desktop capture; the effect applies only inside this test window. Existing launcher, settings and desktop glass modes remain unchanged.
 
 
 ### Refraction Lab v2: convex optical bevel

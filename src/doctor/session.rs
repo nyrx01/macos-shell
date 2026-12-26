@@ -54,7 +54,7 @@ impl Report {
                 {
                     self.fail(
                         "IPC",
-                        "hks-shell.sock exists but is not a socket. Inspect before starting",
+                        "macos-shell.sock exists but is not a socket. Inspect before starting",
                     );
                 }
             }

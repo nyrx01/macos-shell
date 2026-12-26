@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 use crate::ipc::Server;
 
 pub const PROBE: &str = "--internal-handoff-version";
-pub const VERSION: &str = "hks-shell-ipc-v1";
+pub const VERSION: &str = "macos-shell-ipc-v1";
 pub const RESUME: &str = "--internal-resume";
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -42,8 +42,8 @@ impl Installation {
             .unwrap_or_else(|| home.join(".local/share"));
         let path = env::current_exe().ok()?;
         let installed = [
-            home.join(".local/bin/hks-shell"),
-            data.join("hks-shell/hks-shell-bin"),
+            home.join(".local/bin/macos-shell"),
+            data.join("macos-shell/macos-shell-bin"),
         ];
         if !installed
             .iter()
@@ -140,7 +140,7 @@ fn check_protocol(mut command: Command, timeout: Duration) -> io::Result<()> {
 pub fn resume(file: File, server: &Server) -> io::Result<()> {
     let listener = server.handoff()?;
     let error = executable(&file)
-        .arg0("hks-shell")
+        .arg0("macos-shell")
         .args([RESUME, "--daemon"])
         .args(crate::reap::pending())
         .stdin(Stdio::from(listener))

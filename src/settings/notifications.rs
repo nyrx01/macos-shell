@@ -661,7 +661,7 @@ impl Settings {
         match std::process::Command::new("notify-send")
             .args([
                 "-a",
-                "hks-shell",
+                "macos-shell",
                 "Notification test",
                 "Your notifications are working.",
             ])

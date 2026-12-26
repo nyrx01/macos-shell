@@ -1,10 +1,10 @@
 //! User configuration, loaded once at startup from
-//! `$XDG_CONFIG_HOME/hks-shell/config.toml` (fallback `~/.config/...`).
+//! `$XDG_CONFIG_HOME/macos-shell/config.toml` (fallback `~/.config/...`).
 //!
 //! Every field has a default equal to the current built-in value, so a missing
 //! file — or a partial one — reproduces the shipped appearance. Only the
 //! client-owned knobs live here; the compositor glass optics (blur/refraction)
-//! are configured in `config/niri/hks-shell.kdl`, not readable by the client.
+//! are configured in `config/niri/macos-shell.kdl`, not readable by the client.
 
 use serde::Deserialize;
 
@@ -330,7 +330,7 @@ pub fn path() -> Option<std::path::PathBuf> {
         .or_else(|| {
             std::env::var_os("HOME").map(|h| std::path::PathBuf::from(h).join(".config"))
         })?;
-    Some(base.join("hks-shell").join("config.toml"))
+    Some(base.join("macos-shell").join("config.toml"))
 }
 
 /// Parse `#RRGGBB` into linear-ish 0..1 components (as the shader consumes them).

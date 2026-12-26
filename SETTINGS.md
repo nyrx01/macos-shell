@@ -80,7 +80,7 @@ after successful activation. The page reuses a single helper and libnm
 client across clicks. Leaving the page releases the session once any
 in-flight command finishes.
 
-For a manual check, start Full Shell with `hks-shell --settings` in a Wayland
+For a manual check, start Full Shell with `macos-shell --settings` in a Wayland
 session with a spare adapter or test access point. Check light and dark themes
 and the minimum window size. Try a wrong password, then a correct one. Confirm
 that only the successful connection appears as saved. Check reconnect,

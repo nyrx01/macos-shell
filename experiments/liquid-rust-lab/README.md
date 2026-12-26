@@ -1,6 +1,6 @@
 # Experimental liquid-rust backend
 
-This standalone Cargo manifest builds the same hks-shell source tree with an extra backend enabled only for the existing Glass Lab scene. The normal root manifest and committed root Cargo.lock are intentionally unaffected by the dependency upgrade. This experiment requires Rust 1.99+ and resolves its own Cargo.lock on first build; the upstream Git dependency is pinned to e5558cea5c52d5c73ab4a3e01056868ab4a0d1f4 (0.2.6). WGPU is pinned to 30.0.2, matching upstream's lockfile.
+This standalone Cargo manifest builds the same macos-shell source tree with an extra backend enabled only for the existing Glass Lab scene. The normal root manifest and committed root Cargo.lock are intentionally unaffected by the dependency upgrade. This experiment requires Rust 1.99+ and resolves its own Cargo.lock on first build; the upstream Git dependency is pinned to e5558cea5c52d5c73ab4a3e01056868ab4a0d1f4 (0.2.6). WGPU is pinned to 30.0.2, matching upstream's lockfile.
 
 This standalone manifest enables `lab` by default. The root manifest's
 `--features lab` build uses the built-in shader and requires no extra Git dependency.

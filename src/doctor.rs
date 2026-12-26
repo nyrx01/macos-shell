@@ -104,7 +104,10 @@ fn read_config(path: &Path) -> io::Result<String> {
 }
 
 fn check() -> i32 {
-    println!("hks-shell {}  edition={EDITION}", env!("CARGO_PKG_VERSION"));
+    println!(
+        "macos-shell {}  edition={EDITION}",
+        env!("CARGO_PKG_VERSION")
+    );
     let mut report = Report::default();
     report.configuration();
     report.session();

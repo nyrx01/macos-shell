@@ -7,9 +7,9 @@ use std::{
         atomic::{AtomicU8, Ordering},
     },
 };
-pub(super) const INTERNAL_SOUND_PROPERTY: &str = "hks-shell.internal-sound";
-pub(super) const ALERT_STREAM: &str = "hks-shell.alert-preview";
-pub(super) const CHANNEL_TEST_STREAM: &str = "hks-shell.channel-test";
+pub(super) const INTERNAL_SOUND_PROPERTY: &str = "macos-shell.internal-sound";
+pub(super) const ALERT_STREAM: &str = "macos-shell.alert-preview";
+pub(super) const CHANNEL_TEST_STREAM: &str = "macos-shell.channel-test";
 
 pub(super) struct Meter(Child);
 impl Drop for Meter {

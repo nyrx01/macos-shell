@@ -29,13 +29,15 @@ do
     then
         source_dir="$PWD/baseline"
     else
-        # Both packages have the same version. Share dependencies only.
-        cargo clean --release --package hks-shell
+        # Share dependencies only, even when the version stays the same.
+        cargo clean --release --package macos-shell
     fi
     git -C "$source_dir" rev-parse HEAD > "$reports/$pair.sha"
-    flags=(--locked --manifest-path "$source_dir/Cargo.toml" --release --bin hks-shell "${features[@]}")
+    # The pinned baseline predates the package rename.
+    package=$(python3 -c 'import sys, tomllib; print(tomllib.load(open(sys.argv[1], "rb"))["package"]["name"])' "$source_dir/Cargo.toml")
+    flags=(--locked --manifest-path "$source_dir/Cargo.toml" --release --bin "$package" "${features[@]}")
     cargo build "${flags[@]}"
-    cp "$CARGO_TARGET_DIR/release/hks-shell" "$runtime/$pair"
+    cp "$CARGO_TARGET_DIR/release/$package" "$runtime/$pair"
     [[ $("$runtime/$pair" --edition) == "$edition" ]]
     for trial in {1..5}
     do

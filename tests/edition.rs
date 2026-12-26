@@ -2,11 +2,11 @@ use std::process::{Command, Output};
 
 fn run_headless(flag: &str) -> Output {
     // Hide the desktop session and user configuration from the child process.
-    Command::new(env!("CARGO_BIN_EXE_hks-shell"))
+    Command::new(env!("CARGO_BIN_EXE_macos-shell"))
         .env_clear()
         .arg(flag)
         .output()
-        .expect("run the built hks-shell binary")
+        .expect("run the built macos-shell binary")
 }
 
 #[test]
@@ -71,11 +71,11 @@ fn no_shared_runtime_fallback_when_xdg_runtime_dir_is_missing() {
 
 #[test]
 fn installed_image_can_probe_handoff_support_without_wayland() {
-    let output = Command::new(env!("CARGO_BIN_EXE_hks-shell"))
+    let output = Command::new(env!("CARGO_BIN_EXE_macos-shell"))
         .env_clear()
         .args(["--internal-handoff-version", "--edition"])
         .output()
         .unwrap();
     assert!(output.status.success());
-    assert_eq!(output.stdout, b"hks-shell-ipc-v1\n");
+    assert_eq!(output.stdout, b"macos-shell-ipc-v1\n");
 }

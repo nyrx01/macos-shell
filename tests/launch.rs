@@ -25,7 +25,7 @@ impl Fixture {
     }
 
     fn launch(&self) -> Command {
-        let mut cmd = Command::new(env!("CARGO_BIN_EXE_hks-shell"));
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_macos-shell"));
         cmd.env_clear()
             .env("PATH", &self.0)
             .env("WAYLAND_DISPLAY", "test-display")
@@ -143,7 +143,7 @@ fn stalled_setup_is_bounded_and_falls_back() {
 fn abandoned_scope_cannot_start_an_app() {
     let f = Fixture::new("cancelled");
     f.script("test app", "echo unexpected > launches");
-    let output = Command::new(env!("CARGO_BIN_EXE_hks-shell"))
+    let output = Command::new(env!("CARGO_BIN_EXE_macos-shell"))
         .args(["--internal-scoped", "./test app"])
         .current_dir(&f.0)
         .output()

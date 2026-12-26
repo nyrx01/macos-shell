@@ -1,6 +1,6 @@
 // Launcher Edition: scoped rules only; leave global compositor appearance unchanged.
 layer-rule {
-    match namespace="^hks-shell-continuous$"
+    match namespace="^macos-shell-continuous$"
     // Client draws its own contour-matched shadow in a transparent margin.
     // Do not add a circular compositor shadow or forced blur here.
     shadow { off; }
@@ -10,7 +10,7 @@ layer-rule {
 }
 
 layer-rule {
-    match namespace="^hks-shell$"
+    match namespace="^macos-shell$"
     geometry-corner-radius 25
     shadow {
         on

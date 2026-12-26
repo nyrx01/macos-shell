@@ -81,14 +81,17 @@ impl Mode {
 
     pub(super) fn identity(self) -> (&'static str, &'static str) {
         match self {
-            Self::Preview => ("hks-shell — Scene Preview", "hks-shell-scene-preview"),
-            Self::Scene => ("hks-shell — Refraction Lab", "hks-shell-glass-lab-scene"),
+            Self::Preview => ("macos-shell — Scene Preview", "macos-shell-scene-preview"),
+            Self::Scene => (
+                "macos-shell — Refraction Lab",
+                "macos-shell-glass-lab-scene",
+            ),
             Self::Lens { flat, .. } => (
-                "hks-shell — Glass Lab",
+                "macos-shell — Glass Lab",
                 if flat {
-                    "hks-shell-glass-lab"
+                    "macos-shell-glass-lab"
                 } else {
-                    "hks-shell-glass-lab-liquid"
+                    "macos-shell-glass-lab-liquid"
                 },
             ),
         }

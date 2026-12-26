@@ -176,7 +176,7 @@ fn thumb(path: &Path) -> Option<PathBuf> {
                 .map(PathBuf::from)
                 .map(|p| p.join(".cache"))
         })?
-        .join("hks-shell/wallpapers");
+        .join("macos-shell/wallpapers");
     fs::create_dir_all(&cache).ok()?;
     let dest = cache.join(format!("{:016x}-v3.png", hash.finish()));
     if dest.is_file() {
@@ -523,7 +523,7 @@ fn save_crop(editor: &CropEditor) -> Result<PathBuf, String> {
     meta.modified().ok().hash(&mut hash);
     region.hash(&mut hash);
     let dir = base
-        .join("hks-shell/wallpapers")
+        .join("macos-shell/wallpapers")
         .join(format!("{:016x}", hash.finish()));
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let stem = editor

@@ -1,6 +1,6 @@
 # Notifications
 
-The existing hks-shell launcher daemon starts an optional Python 3 / Gio bridge
+The existing macos-shell launcher daemon starts an optional Python 3 / Gio bridge
 for the standard session-bus org.freedesktop.Notifications interface. It does
 not replace an existing daemon. The bridge handles protocol/lifetime; the Rust
 binary renders a separate, keyboard-noninteractive Wayland overlay using the
@@ -10,9 +10,9 @@ Arch: sudo pacman -S --needed python-gobject libnotify
 Debian: sudo apt install python3-gi libnotify-bin
 Fedora: sudo dnf install python3-gobject libnotify
 
-Install using the usual install.sh, restart the hks-shell launcher daemon,
-and run notify-send "hks-shell" "Notification test". If another notification
-daemon owns the name, stop it explicitly before restarting hks-shell.
+Install using the usual install.sh, restart the macos-shell launcher daemon,
+and run notify-send "macos-shell" "Notification test". If another notification
+daemon owns the name, stop it explicitly before restarting macos-shell.
 
 Supported: text, app icons, default action, up to three action buttons, replace
 by ID, close signals, timeout, one to three visible cards (newest retained),
@@ -55,9 +55,9 @@ Do Not Disturb and disabled banners suppress popups but can retain history;
 disabled applications do not retain message history. Transient notifications
 are not stored. History is local, unencrypted, limited to 100 entries; the
 app registry is limited to 128 entries. Both persist under XDG_STATE_HOME
-(default ~/.local/state/hks-shell), with owner-only files.
+(default ~/.local/state/macos-shell), with owner-only files.
 
-Open the local notification center with `hks-shell --notification-center`.
+Open the local notification center with `macos-shell --notification-center`.
 The history tab shows up to 100 stored messages and supports Clear all while
 the daemon is running. It does not replay expired D-Bus actions. Clicking the
 position, timeout and count buttons cycles their values. Changes to policies

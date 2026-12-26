@@ -8,7 +8,7 @@ blur {
 }
 
 layer-rule {
-    match namespace="^hks-shell-continuous$"
+    match namespace="^macos-shell-continuous$"
     // Client draws its own contour-matched shadow in a transparent margin.
     // Do not add a circular compositor shadow or forced blur here.
     shadow { off; }
@@ -18,7 +18,7 @@ layer-rule {
 }
 
 layer-rule {
-    match namespace="^hks-shell$"
+    match namespace="^macos-shell$"
     geometry-corner-radius 25
     shadow {
         on
@@ -36,7 +36,7 @@ layer-rule {
 // Blur windows behind the panel, including workspace previews in overview.
 // The panel requests blur only when transparency is enabled.
 layer-rule {
-    match namespace="^hks-shell-hotbar$"
+    match namespace="^macos-shell-hotbar$"
     background-effect {
         xray false
     }
@@ -45,7 +45,7 @@ layer-rule {
 // Notifications have client-rendered, individually moving shadows and blur.
 // A compositor shadow or forced blur would reveal the rectangular layer bounds.
 layer-rule {
-    match namespace="^hks-shell-notifications$"
+    match namespace="^macos-shell-notifications$"
     shadow { off; }
     background-effect {
         xray false
@@ -54,7 +54,7 @@ layer-rule {
 
 // Keep focus colors and shadows outside the translucent Settings sidebar.
 window-rule {
-    match app-id="^hks-shell-settings$"
+    match app-id="^macos-shell-settings$"
     draw-border-with-background false
     shadow {
         draw-behind-window false
@@ -63,7 +63,7 @@ window-rule {
 
 // Standalone optical test capsule, deliberately no compositor effects.
 window-rule {
-    match app-id="^hks-shell-glass-lab$"
+    match app-id="^macos-shell-glass-lab$"
     open-floating true
     focus-ring { off; }
     border { off; }
@@ -76,7 +76,7 @@ window-rule {
 
 // Liquid Glass Lab variant; optional optical rules use a separate include.
 window-rule {
-    match app-id="^hks-shell-glass-lab-liquid$"
+    match app-id="^macos-shell-glass-lab-liquid$"
     open-floating true
     focus-ring { off; }
     border { off; }

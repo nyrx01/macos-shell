@@ -9,6 +9,20 @@ import profile_launcher as profile
 
 
 class ProfileTests(unittest.TestCase):
+    def test_only_unique_private_daemon_socket_is_used(self):
+        with tempfile.TemporaryDirectory() as directory:
+            runtime = Path(directory)
+            (runtime / "session.sock").symlink_to("/run/other/session.sock")
+            with self.assertRaises(RuntimeError):
+                profile.daemon_socket(runtime)
+            with patch.object(Path, "is_socket", return_value=True):
+                baseline = runtime / "baseline.sock"
+                baseline.touch()
+                self.assertEqual(profile.daemon_socket(runtime), baseline)
+                (runtime / "macos-shell.sock").touch()
+                with self.assertRaises(RuntimeError):
+                    profile.daemon_socket(runtime)
+
     def test_isolated_runtime_keeps_original_display(self):
         env = {"WAYLAND_DISPLAY": "wayland-7", "XDG_RUNTIME_DIR": "/run/user/1000",
                "WAYLAND_SOCKET": "5", "HKS_PERSIST_GPU": "0"}
@@ -124,8 +138,8 @@ class ProfileTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             proc = Path(folder)
             self.assertIsNone(profile.idle_mappings(proc))
-            (proc / "exe").symlink_to("/tmp/private/hks-shell")
-            names = ["/tmp/private/hks-shell", "[heap]", "", "/path/My Font.ttf",
+            (proc / "exe").symlink_to("/tmp/private/macos-shell")
+            names = ["/tmp/private/macos-shell", "[heap]", "", "/path/My Font.ttf",
                      "/usr/lib/libnvidia-glcore.so.123", "/usr/lib/libvulkan.so",
                      "/usr/lib/libc.so.6", "/home/user/private", "/dev/nvidia0",
                      "/dev/dri/renderD128", "/memfd:private (deleted)"]

@@ -116,7 +116,7 @@ impl Settings {
             content,
             area,
             59.0,
-            "hks-shell",
+            "macos-shell",
             &[
                 ("Version", env!("CARGO_PKG_VERSION")),
                 ("Platform", "Linux / Wayland"),
@@ -127,7 +127,7 @@ impl Settings {
         );
         content.children.push(label(
             [group_x + 4.0, y + 208.0, group_w - 8.0, 40.0],
-            "hks-shell on GitHub",
+            "macos-shell on GitHub",
             13.0,
             SECONDARY,
         ));

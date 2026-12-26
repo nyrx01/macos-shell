@@ -1,7 +1,7 @@
 //! Recent items, shown by the `/r` command depending on the active mode:
 //! - Apps: our own launch history (no system standard exists for recent apps).
 //! - Files: the freedesktop `recently-used.xbel`, shared by GTK apps, so the
-//!   list is populated system-wide, not only by what hks-shell opened.
+//!   list is populated system-wide, not only by what macos-shell opened.
 
 use std::collections::HashSet;
 use std::ffi::OsStr;
